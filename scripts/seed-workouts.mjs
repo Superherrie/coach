@@ -13,7 +13,9 @@ const vidPath = join(here, 'workouts', 'exercise-videos.json');
 const videos = new Map((existsSync(vidPath) ? read(vidPath) : []).filter(v => v.verified && v.video_id).map(v => [v.key, v]));
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
-for (const f of readdirSync(join(here, 'workouts')).filter(f => f.endsWith('.json') && f !== 'exercise-videos.json')) {
+// optional file names (e.g. legs-plyo-calves.json) load only those, so workouts edited in the app aren't overwritten
+const only = process.argv.slice(2);
+for (const f of readdirSync(join(here, 'workouts')).filter(f => f.endsWith('.json') && f !== 'exercise-videos.json' && (!only.length || only.includes(f)))) {
   const w = read(join(here, 'workouts', f));
   w.exercises = w.exercises.map(e => { const v = videos.get(e.key); return { ...e, video_id: v?.video_id ?? null, video_title: v?.title ?? null, video_channel: v?.channel ?? null } });
   const { error } = await db.from('tr_workouts').upsert({ ...w, updated_at: new Date().toISOString() });
