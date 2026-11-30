@@ -10,11 +10,18 @@ import type { GymSet } from '../lib/types'
 import type { WEx, Workout } from '../pages/Workouts'
 
 interface Row { kg: string; reps: string; rir: string; done: boolean }
+/** an alternative for an exercise: anything not given is taken from the exercise it replaces */
+export interface Alt { name: string; load?: string; increment_kg?: number; rep_min?: number; rep_max?: number; per_side?: boolean; unit?: string; cues?: string[] }
 // unit: a carry or similar logged as distance ('m') instead of reps — fixed sets, no 1RM records, distance in the reps column
-type ExS = WEx & { type?: string; rep_min?: number; rep_max?: number; increment_kg?: number; load?: string; unit?: string }
+type ExS = WEx & { type?: string; rep_min?: number; rep_max?: number; increment_kg?: number; load?: string; unit?: string; alts?: Alt[] }
 const dosage = (e: ExS, sets?: number) => e.unit
   ? `${e.sets ?? 1} × ${e.rep_max} ${e.unit}`
   : `${sets || e.sets} × ${e.rep_min === e.rep_max ? e.rep_max : `${e.rep_min}–${e.rep_max}`}${e.per_side ? ' each leg' : ''}`
+/** the exercise as done today: the original, or alternative i laid over it */
+const resolve = (e: ExS, i?: number): ExS => {
+  const a = i != null && i >= 0 ? e.alts?.[i] : undefined
+  return a ? { ...e, ...a, cues: a.cues ?? [], why: undefined, video_id: null, video_title: null, video_channel: null } : e
+}
 
 /** suggestions for today, aware of the training phase (build / hold / skip) */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -47,8 +54,8 @@ export function NextWeights({ w }: { w: Workout }) {
       <ul className="text-sm divide-y divide-line mt-2">
         {(w.exercises as ExS[]).map(e => { const x = per[e.key]; return (
           <li key={e.key} className="py-2 flex items-center gap-2">
-            <span className="flex-1 min-w-0">{e.name}<span className="block text-xs text-muted">{x?.s.sets ?? e.sets} × {e.rep_min}–{e.rep_max}{e.per_side ? ' each leg' : ''}{x?.past[0] ? ` · last ${dmy(x.past[0].date, { year: false })}` : ''}</span></span>
-            <Dir s={x?.s} />
+            <span className="flex-1 min-w-0">{e.name}<span className="block text-xs text-muted">{dosage(e, x?.s.sets)}{x?.past[0] ? ` · last ${dmy(x.past[0].date, { year: false })}` : ''}{e.alts?.length ? ` · or ${e.alts.map(a => a.name).join(', ')}` : ''}</span></span>
+            {!e.unit && <Dir s={x?.s} />}
           </li>
         ) })}
       </ul>
@@ -71,12 +78,29 @@ function beep() {
   try { navigator.vibrate?.([150, 80, 150]) } catch { /* no vibration */ }
 }
 
+const clock = (s: number) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}` }
+
 /** session clock (own state, so only this ticks every second) */
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
-  const s = Math.max(0, Math.floor((now - since) / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
-  return <span className="block display text-xl num" title="Time since you started">{h ? `${h}:${String(m).padStart(2, '0')}` : m}:{String(s % 60).padStart(2, '0')}</span>
+  return <span className="display text-2xl num" title="Time since you started">{clock(Math.max(0, Math.floor((now - since) / 1000)))}</span>
+}
+
+/** rest countdown to a fixed end time (right even if the phone slept); only this ticks, so typing isn't disturbed */
+function RestBar({ until, next, onAdd, onDone }: { until: number; next: string; onAdd: () => void; onDone: () => void }) {
+  const [now, setNow] = useState(Date.now())
+  const left = Math.max(0, Math.ceil((until - now) / 1000))
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])
+  useEffect(() => { if (left <= 0) { beep(); onDone() } }, [left, onDone])
+  return (
+    <div className="rounded-2xl bg-brand-deep text-white px-3 py-2 mb-2 flex items-center gap-3">
+      <span className="display text-3xl num w-16">{clock(left)}</span>
+      <span className="flex-1 min-w-0 text-sm"><span className="block text-white/60 text-xs">Rest · next</span><span className="truncate block">{next}</span></span>
+      <button className="chip !bg-white/15 !text-white" onClick={onAdd}>+30s</button>
+      <button className="chip !bg-white/15 !text-white" onClick={onDone}>Skip</button>
+    </div>
+  )
 }
 
 /** personal records: today's best estimated 1RM per lift against everything before today */
@@ -88,45 +112,54 @@ function prs(exs: ExS[], rows: Record<string, Row[]>, past: GymSet[]) {
   })
 }
 
-/** the gym session: every exercise with its sets; kg / reps pre-filled from the progression, ✓ starts the rest timer */
+/** the gym session: every exercise with its sets; kg / reps pre-filled from the progression, ✓ starts the rest timer,
+ *  Swap trades an exercise for one of its alternatives (with that exercise's own history and suggestion) */
 export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }) {
   const nav = useNavigate()
-  const { per, mode, sets: past, ready } = useSuggestions(w)
-  const exs = w.exercises as ExS[]
-  // the session in progress (start time + sets) survives the phone killing the app between sets
+  const { mode, sets: past, ready } = useSuggestions(w)
+  const base = w.exercises as ExS[]
+  // the session in progress (start time, sets, swaps) survives the phone killing the app between sets
   const draftKey = `tr-player:${w.id}:${today()}`
-  const draft = useMemo(() => { try { return JSON.parse(localStorage.getItem(draftKey) ?? 'null') as { started: number; rows: Record<string, Row[]> } | null } catch { return null } }, [draftKey])
+  const draft = useMemo(() => { try { return JSON.parse(localStorage.getItem(draftKey) ?? 'null') as { started: number; rows: Record<string, Row[]>; pick?: Record<string, number> } | null } catch { return null } }, [draftKey])
   const [rows, setRows] = useState<Record<string, Row[]>>(draft?.rows ?? {})
-  const [rest, setRest] = useState<{ left: number; next: string } | null>(null)
+  const [pick, setPick] = useState<Record<string, number>>(draft?.pick ?? {})
+  const [swapOpen, setSwapOpen] = useState<string>()
+  const [rest, setRest] = useState<{ until: number; next: string } | null>(null)
   const [rpe, setRpe] = useState<number | null>(null); const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string>()
   const [done, setDone] = useState<{ minutes: number; records: ReturnType<typeof prs>; sets: number } | null>(null)
   const started = useRef(draft?.started ?? Date.now())
+
+  const exs = useMemo(() => base.map(e => resolve(e, pick[e.key])), [base, pick])
+  const per = useMemo(() => Object.fromEntries(exs.map(e => { const h = history(past, e.name); return [e.key, { s: suggest(e, h, mode), past: h }] })), [exs, past, mode])
+  const freshRows = (e: ExS, s?: Suggestion): Row[] => {
+    const n = e.unit ? (e.sets ?? 1) : s && s.sets > 0 ? s.sets : (e.sets ?? 3)
+    return [...Array(n)].map(() => ({ kg: s?.kg != null ? String(s.kg) : '', reps: String(s?.reps || e.rep_max || ''), rir: '', done: false }))
+  }
+
   useEffect(() => {
     if (!Object.keys(rows).length) return
-    try { localStorage.setItem(draftKey, JSON.stringify({ started: started.current, rows })) } catch { /* storage blocked */ }
-  }, [rows, draftKey])
-
+    try { localStorage.setItem(draftKey, JSON.stringify({ started: started.current, rows, pick })) } catch { /* storage blocked */ }
+  }, [rows, pick, draftKey])
   // pre-fill once the history has loaded; the phase decides how many sets
   useEffect(() => {
     if (Object.keys(rows).length || !ready) return
-    setRows(Object.fromEntries(exs.map(e => {
-      const s = per[e.key]?.s; const n = e.unit ? (e.sets ?? 1) : s && s.sets > 0 ? s.sets : (e.sets ?? 3)
-      return [e.key, [...Array(n)].map(() => ({ kg: s?.kg != null ? String(s.kg) : '', reps: String(s?.reps || e.rep_max || ''), rir: '', done: false }))]
-    })))
+    setRows(Object.fromEntries(exs.map(e => [e.key, freshRows(e, per[e.key]?.s)])))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, per, exs, rows])
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let lock: any; (navigator as any).wakeLock?.request('screen').then((l: unknown) => { lock = l }).catch(() => {})
     return () => { lock?.release?.() }
   }, [])
-  useEffect(() => {
-    if (!rest) return
-    if (rest.left <= 0) { beep(); setRest(null); return }
-    const t = setTimeout(() => setRest(r => (r ? { ...r, left: r.left - 1 } : r)), 1000)
-    return () => clearTimeout(t)
-  }, [rest])
 
+  function swap(orig: ExS, i: number) {
+    const ne = resolve(orig, i)
+    const s = suggest(ne, history(past, ne.name), mode)
+    setPick(p => ({ ...p, [orig.key]: i }))
+    setRows(r => ({ ...r, [orig.key]: freshRows(ne, s) }))
+    setSwapOpen(undefined)
+  }
   const set = (k: string, i: number, f: Partial<Row>) => setRows(r => ({ ...r, [k]: r[k].map((x, j) => (j === i ? { ...x, ...f } : x)) }))
   function tick(e: ExS, i: number) {
     const r = rows[e.key][i]; const nowDone = !r.done
@@ -134,19 +167,21 @@ export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }
     if (nowDone) {
       const left = rows[e.key].filter((x, j) => j !== i && !x.done).length
       const nextEx = exs[exs.indexOf(e) + 1]
-      setRest({ left: e.rest_s ?? 90, next: left ? `${e.name} — set ${i + 2}` : nextEx ? nextEx.name : 'Finish' })
+      setRest({ until: Date.now() + (e.rest_s ?? 90) * 1000, next: left ? `${e.name} — set ${i + 2}` : nextEx ? nextEx.name : 'Finish' })
     }
   }
+  const endRest = useMemo(() => () => setRest(null), [])
   const doneSets = Object.values(rows).flat().filter(r => r.done).length
 
   async function save() {
     setBusy(true); setErr(undefined)
     try {
       const minutes = Math.max(1, Math.round((Date.now() - started.current) / 60000))
-      const { data: p } = await supabase.from('tr_planned').select('id,slot').eq('date', today()).or(`targets->>workout_id.eq.${w.id},sport.eq.gym_legs`).limit(1)
+      const { data: p } = await supabase.from('tr_planned').select('id,slot,sport').eq('date', today()).or(`targets->>workout_id.eq.${w.id},sport.eq.gym_legs`).limit(1)
       const id = `m-${crypto.randomUUID()}`
       const slot = p?.[0]?.slot ?? (new Date().getHours() < 12 ? 'am' : 'pm')
-      const { error } = await supabase.from('tr_activities').insert({ id, source: 'manual', date: today(), slot, sport: 'gym_legs', name: w.name, duration_s: minutes * 60, rpe, notes: notes || null, planned_id: p?.[0]?.id ?? null })
+      const sport = p?.[0]?.sport === 'gym_upper' || /upper/i.test(w.name) ? 'gym_upper' : 'gym_legs'
+      const { error } = await supabase.from('tr_activities').insert({ id, source: 'manual', date: today(), slot, sport, name: w.name, duration_s: minutes * 60, rpe, notes: notes || null, planned_id: p?.[0]?.id ?? null })
       if (error) throw new Error(error.message)
       const out = exs.flatMap(e => (rows[e.key] ?? []).filter(r => r.done).map((r, j) => ({ activity_id: id, date: today(), exercise: e.name, set_no: j + 1, reps: r.reps ? +r.reps : null, kg: r.kg !== '' ? +r.kg : null, rir: r.rir !== '' ? +r.rir : null })))
       if (out.length) { const g = await supabase.from('tr_gym_sets').insert(out); if (g.error) throw new Error(g.error.message) }
@@ -171,25 +206,41 @@ export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }
     </div>
   )
 
+  // inputs at 16 px: iOS zooms (and the page jumps) when a smaller field gets focus
+  const field = 'input !py-1.5 num !text-base'
   return (
-    <div className="py-3 space-y-4 pb-32" data-busy>
-      <div className="flex items-center gap-2">
-        <button className="text-sm text-muted flex items-center gap-1" onClick={() => { if (!doneSets || confirm('Leave without saving these sets?')) onExit() }}><Icon name="close" size={16} />End</button>
-        <h1 className="display text-2xl flex-1 truncate">{w.name}</h1>
-        <span className="text-right leading-tight"><Elapsed since={started.current} /><span className="block text-[11px] text-muted num">{doneSets} sets</span></span>
+    <div className="pb-10 space-y-4" data-busy>
+      {/* pinned under the app header: clock, sets and the rest countdown stay in view while scrolling and typing */}
+      <div className="sticky z-10 -mx-4 px-4 pt-2 bg-bg/95 backdrop-blur top-[calc(max(env(safe-area-inset-top),0.6rem)+2.75rem)] md:top-0">
+        <div className="flex items-center gap-2 pb-2">
+          <button className="text-sm text-muted flex items-center gap-1" onClick={() => { if (!doneSets || confirm('Leave without saving these sets?')) onExit() }}><Icon name="close" size={16} />End</button>
+          <h1 className="display text-xl flex-1 truncate">{w.name}</h1>
+          <span className="text-right leading-none"><Elapsed since={started.current} /><span className="block text-[11px] text-muted num mt-0.5">{doneSets} sets</span></span>
+        </div>
+        {rest && <RestBar until={rest.until} next={rest.next} onAdd={() => setRest(r => (r ? { ...r, until: r.until + 30000 } : r))} onDone={endRest} />}
       </div>
       <ModeBanner m={mode} />
-      {exs.map(e => { const x = per[e.key]; return (
-        <Card key={e.key} title={e.name} sub={`${dosage(e, x?.s.sets)} · ${e.load ?? ''} · rest ${Math.round((e.rest_s ?? 90) / 60 * 10) / 10} min`} right={e.unit ? undefined : <Dir s={x?.s} />}>
+      {exs.map((e, idx) => { const x = per[e.key]; const orig = base[idx]; const alts = orig.alts ?? []; const cur = pick[e.key] ?? -1; return (
+        <Card key={e.key} title={e.name} sub={`${dosage(e, x?.s.sets)} · ${e.load ?? ''} · rest ${Math.round((e.rest_s ?? 90) / 60 * 10) / 10} min`}
+          right={<span className="flex items-center gap-2">{alts.length > 0 && <button className="chip !py-1" onClick={() => setSwapOpen(o => (o === e.key ? undefined : e.key))}>⇄ Swap</button>}{!e.unit && <Dir s={x?.s} />}</span>}>
+          {swapOpen === e.key && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {[-1, ...alts.map((_, i) => i)].map(i => { const n = i < 0 ? orig.name : alts[i].name; const last = history(past, n)[0]; return (
+                <button key={i} className={`chip !py-1.5 !px-3 text-left ${cur === i ? '!bg-brand !text-surface' : ''}`} onClick={() => (cur === i ? setSwapOpen(undefined) : swap(orig, i))}>
+                  {n}{last ? <span className="opacity-70 font-normal"> · {dmy(last.date, { year: false })}</span> : ''}
+                </button>) })}
+              <p className="w-full text-[11px] text-muted">Swapping resets this exercise's sets and uses its own last weights. The date is when you last did it.</p>
+            </div>
+          )}
           {x?.s && !e.unit && <p className={`text-xs mb-2 ${x.s.dir === 'up' ? 'text-good' : x.s.dir === 'down' || x.s.dir === 'hold' ? 'text-warn' : 'text-muted'}`}>{x.s.why}</p>}
           <div className="space-y-1.5">
             <div className="grid grid-cols-[2rem_1fr_1fr_3.6rem_2.6rem] gap-1.5 text-[11px] text-muted px-1"><span>Set</span><span>kg{e.load?.includes('each') ? ' (each)' : ''}</span><span>{e.unit === 'm' ? 'Metres' : e.unit ?? `Reps${e.per_side ? '/leg' : ''}`}</span><span title="Reps in reserve: how many more you could have done">In tank</span><span /></div>
             {(rows[e.key] ?? []).map((r, i) => (
               <div key={i} className={`grid grid-cols-[2rem_1fr_1fr_3.6rem_2.6rem] gap-1.5 items-center rounded-xl px-1 ${r.done ? 'bg-good/10' : ''}`}>
                 <span className="num text-sm text-center">{i + 1}</span>
-                <input className="input !py-1.5 num" inputMode="decimal" value={r.kg} placeholder="kg" onChange={ev => set(e.key, i, { kg: ev.target.value })} />
-                <input className="input !py-1.5 num" inputMode="numeric" value={r.reps} onChange={ev => set(e.key, i, { reps: ev.target.value })} />
-                <select className="input !py-1.5 !px-1 num text-sm" value={r.rir} onChange={ev => set(e.key, i, { rir: ev.target.value })} aria-label="Reps in reserve">
+                <input className={field} type="text" inputMode="decimal" enterKeyHint="done" value={r.kg} placeholder="kg" onChange={ev => set(e.key, i, { kg: ev.target.value })} />
+                <input className={field} type="text" inputMode="numeric" enterKeyHint="done" value={r.reps} onChange={ev => set(e.key, i, { reps: ev.target.value })} />
+                <select className={`${field} !px-1`} value={r.rir} onChange={ev => set(e.key, i, { rir: ev.target.value })} aria-label="Reps in reserve">
                   <option value="">–</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3+</option>
                 </select>
                 <button onClick={() => tick(e, i)} aria-label={`Set ${i + 1} done`} className={`h-9 rounded-xl grid place-items-center ${r.done ? 'bg-good text-white' : 'bg-surface-2 text-muted'}`}><Icon name="check" size={18} /></button>
@@ -197,31 +248,20 @@ export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }
             ))}
           </div>
           <button className="text-xs text-muted underline mt-2" onClick={() => setRows(all => ({ ...all, [e.key]: [...all[e.key], { kg: all[e.key][all[e.key].length - 1]?.kg ?? '', reps: all[e.key][all[e.key].length - 1]?.reps ?? '', rir: '', done: false }] }))}>+ add a set</button>
-          <details className="mt-2"><summary className="text-xs text-brand cursor-pointer">Form cues{e.video_id ? ' and demo' : ''}</summary>
+          {(e.cues.length > 0 || e.video_id) && <details className="mt-2"><summary className="text-xs text-brand cursor-pointer">Form cues{e.video_id ? ' and demo' : ''}</summary>
             <ul className="text-sm space-y-1 mt-1">{e.cues.map(c => <li key={c} className="flex gap-2"><span className="text-muted">•</span>{c}</li>)}</ul>
             {e.video_id && <a className="text-xs text-brand underline" href={`https://www.youtube.com/watch?v=${e.video_id}`} target="_blank" rel="noreferrer">▶ {e.video_title}</a>}
-          </details>
+          </details>}
         </Card>
       ) })}
       <p className="text-[11px] text-muted -mt-2">"In tank" = reps in reserve: how many more you could have done (0 = failure). Weight only goes up when the last set wasn't to failure.</p>
 
       <Card title="How did it feel?">
         <Scale value={rpe} onChange={setRpe} min={1} max={10} labels={['easy', 'max effort']} />
-        <input className="input mt-2" placeholder="Notes (sore knee, felt strong…)" value={notes} onChange={e => setNotes(e.target.value)} />
+        <input className="input mt-2 !text-base" placeholder="Notes (sore knee, felt strong…)" value={notes} onChange={e => setNotes(e.target.value)} />
         {err && <p className="text-sm text-bad mt-2">{err}</p>}
         <button className="btn btn-primary w-full mt-3" disabled={busy || !doneSets} onClick={() => void save()}>{busy ? 'Saving…' : `Save session (${doneSets} sets)`}</button>
       </Card>
-
-      {rest && (
-        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-30 px-4">
-          <div className="mx-auto max-w-md rounded-2xl bg-brand-deep text-white px-4 py-3 shadow-xl flex items-center gap-3">
-            <span className="display text-4xl num w-20">{Math.floor(rest.left / 60)}:{String(rest.left % 60).padStart(2, '0')}</span>
-            <span className="flex-1 min-w-0 text-sm"><span className="block text-white/60 text-xs">Rest · next</span><span className="truncate block">{rest.next}</span></span>
-            <button className="chip !bg-white/15 !text-white" onClick={() => setRest(r => (r ? { ...r, left: r.left + 30 } : r))}>+30s</button>
-            <button className="chip !bg-white/15 !text-white" onClick={() => setRest(null)}>Skip</button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

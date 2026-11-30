@@ -5,15 +5,18 @@ import { callFn, myId } from '../lib/data'
 import { addDays, today } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import type { WEx, Workout } from '../pages/Workouts'
+import type { Alt } from './Strength'
 
 type Kind = 'timed' | 'reps' | 'strength'
-interface ExForm { name: string; kind: Kind; sets: string; seconds: string; reps: string; rep_min: string; rep_max: string; increment_kg: string; per_side: boolean; rest_s: string; load: string; cues: string; why: string; video: string; video_id: string | null; video_title: string | null; video_channel: string | null; key: string }
+interface ExForm { name: string; kind: Kind; sets: string; seconds: string; reps: string; rep_min: string; rep_max: string; increment_kg: string; per_side: boolean; rest_s: string; load: string; cues: string; why: string; video: string; video_id: string | null; video_title: string | null; video_channel: string | null; key: string
+  alts: string; altsRaw: Alt[]; unit: string }   // alternatives one per line (details of existing ones kept); unit = carries etc.
 const CATS = ['mobility', 'strength', 'core', 'drills', 'recovery', 'run', 'ride', 'other'] as const
 const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
 /** a YouTube video id from a pasted link (watch, youtu.be, shorts) */
 export const ytId = (u: string) => u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/)?.[1] ?? (/^[\w-]{11}$/.test(u.trim()) ? u.trim() : null)
 
-const toForm = (e: Partial<WEx> & { rep_min?: number; rep_max?: number; increment_kg?: number; load?: string; type?: string; kind?: Kind }): ExForm => ({
+const toForm = (e: Partial<WEx> & { rep_min?: number; rep_max?: number; increment_kg?: number; load?: string; type?: string; kind?: Kind; alts?: Alt[]; unit?: string }): ExForm => ({
+  alts: (e.alts ?? []).map(a => a.name).join('\n'), altsRaw: e.alts ?? [], unit: e.unit ?? '',
   key: e.key ?? '', name: e.name ?? '', kind: e.kind ?? (e.rep_min ? 'strength' : e.seconds ? 'timed' : 'reps'),
   sets: String(e.sets ?? (e.rep_min ? 3 : 1)), seconds: e.seconds ? String(e.seconds) : '', reps: e.reps ? String(e.reps) : '',
   rep_min: e.rep_min ? String(e.rep_min) : '', rep_max: e.rep_max ? String(e.rep_max) : '', increment_kg: e.increment_kg ? String(e.increment_kg) : '',
@@ -46,7 +49,8 @@ export function WorkoutEditor({ w, onClose, onSaved }: { w?: Workout; onClose: (
       const vid = ytId(e.video)
       const base = { key: e.key || slug(e.name), name: e.name.trim(), sets: +e.sets || 1, per_side: e.per_side, rest_s: +e.rest_s || 0, cues: e.cues.split('\n').map(c => c.trim()).filter(Boolean), why: e.why || undefined,
         video_id: vid, video_title: vid && vid === e.video_id ? e.video_title : vid ? `${e.name.trim()} demo` : null, video_channel: vid && vid === e.video_id ? e.video_channel : null }
-      return e.kind === 'strength' ? { ...base, type: 'strength', rep_min: +e.rep_min || 5, rep_max: +e.rep_max || +e.rep_min || 8, increment_kg: +e.increment_kg || 2.5, load: e.load || undefined }
+      const alts = e.alts.split('\n').map(n => n.trim()).filter(Boolean).map(n => e.altsRaw.find(a => a.name.toLowerCase() === n.toLowerCase()) ?? { name: n })
+      return e.kind === 'strength' ? { ...base, type: 'strength', rep_min: +e.rep_min || 5, rep_max: +e.rep_max || +e.rep_min || 8, increment_kg: +e.increment_kg || 2.5, load: e.load || undefined, unit: e.unit || undefined, alts: alts.length ? alts : undefined }
         : e.kind === 'timed' ? { ...base, seconds: +e.seconds || 30 } : { ...base, reps: +e.reps || 10 }
     })
     const row = { name: f.name.trim(), category: f.category, summary: f.summary || null, duration_min: +f.duration_min || null, equipment: f.equipment || null, when_to_use: f.when_to_use || null, exercises, updated_at: new Date().toISOString() }
@@ -103,6 +107,7 @@ export function WorkoutEditor({ w, onClose, onSaved }: { w?: Workout; onClose: (
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={e.per_side} onChange={v => up(i, { per_side: v.target.checked })} />Each side / leg</label>
             {e.kind === 'strength' && <input className="input !py-1 text-sm" placeholder="Load, e.g. barbell, dumbbells (kg each)" value={e.load} onChange={v => up(i, { load: v.target.value })} />}
             <textarea className="input text-sm" rows={2} placeholder="Form cues, one per line" value={e.cues} onChange={v => up(i, { cues: v.target.value })} />
+            {e.kind === 'strength' && <textarea className="input text-sm" rows={2} placeholder="Alternatives to swap in during the session, one per line (e.g. Machine lateral raise)" value={e.alts} onChange={v => up(i, { alts: v.target.value })} />}
             <input className="input !py-1 text-sm" placeholder="Why (optional)" value={e.why} onChange={v => up(i, { why: v.target.value })} />
             <input className="input !py-1 text-sm" placeholder="YouTube demo link (optional)" value={e.video} onChange={v => up(i, { video: v.target.value })} />
             {e.video && !ytId(e.video) && <p className="text-[11px] text-bad">That doesn't look like a YouTube link.</p>}

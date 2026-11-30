@@ -18,6 +18,10 @@ const only = process.argv.slice(2);
 for (const f of readdirSync(join(here, 'workouts')).filter(f => f.endsWith('.json') && f !== 'exercise-videos.json' && (!only.length || only.includes(f)))) {
   const w = read(join(here, 'workouts', f));
   w.exercises = w.exercises.map(e => { const v = videos.get(e.key); return { ...e, video_id: v?.video_id ?? null, video_title: v?.title ?? null, video_channel: v?.channel ?? null } });
+  // swap alternatives are maintained in the app (workout editor) — keep them when the file has none
+  const { data: cur } = await db.from('tr_workouts').select('exercises').eq('id', w.id).maybeSingle();
+  const altsBy = new Map((cur?.exercises ?? []).filter(e => e.alts).map(e => [e.key, e.alts]));
+  w.exercises = w.exercises.map(e => (e.alts || !altsBy.has(e.key) ? e : { ...e, alts: altsBy.get(e.key) }));
   const { error } = await db.from('tr_workouts').upsert({ ...w, updated_at: new Date().toISOString() });
   if (error) throw error;
   console.log(`${w.id}: ${w.exercises.length} exercises, ${w.exercises.filter(e => e.video_id).length} with video`);
