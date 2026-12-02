@@ -120,6 +120,14 @@ function MealSheet({ day, meal, onClose, onSaved }: { day: string; meal?: Meal; 
   // base = one serving as read or picked; qty = how many (e.g. 5 coffees); size = portion of each (×½ … ×2)
   const [base, setBase] = useState<MealItem[]>(); const [qty, setQty] = useState(1); const [size, setSize] = useState(1); const [favId, setFavId] = useState<number>()
   const scale = qty * size
+  // a logged meal: "Ate" scales everything to the share actually eaten (e.g. half the pizza), from the meal as it was logged
+  const [ate, setAte] = useState(100)
+  function setAte1(p: number) {
+    if (!meal) return
+    const v = Math.max(1, Math.min(100, Math.round(p || 0))); const m = v / 100
+    setAte(v)
+    setItems(meal.items.map(i => ({ ...i, portion: v === 100 ? i.portion : `${v}% of ${i.portion || 'it'}`, kcal: Math.round(i.kcal * m), protein_g: +(i.protein_g * m).toFixed(1), carbs_g: +(i.carbs_g * m).toFixed(1), fat_g: +(i.fat_g * m).toFixed(1) })))
+  }
   function apply(b: MealItem[], q: number, s: number) {
     const m = q * s
     setItems(b.map(i => ({ ...i, portion: m === 1 ? i.portion : `${q > 1 ? `${q} × ` : ''}${s !== 1 ? `${s === 0.5 ? '½' : s} × ` : ''}${i.portion}`, kcal: Math.round(i.kcal * m), protein_g: +(i.protein_g * m).toFixed(1), carbs_g: +(i.carbs_g * m).toFixed(1), fat_g: +(i.fat_g * m).toFixed(1) })))
@@ -183,7 +191,8 @@ function MealSheet({ day, meal, onClose, onSaved }: { day: string; meal?: Meal; 
   const tot = (k: keyof MealItem) => Math.round(items.reduce((s, i) => s + (Number(i[k]) || 0), 0))
   async function save() {
     setBusy('save')
-    const name = title || items.map(i => i.name).join(', ')
+    const name0 = title || items.map(i => i.name).join(', ')
+    const name = meal && ate < 100 ? `${name0.replace(/ \(\d+% eaten\)$/, '')} (${ate}% eaten)` : name0
     const row = { date: meal?.date ?? day, meal: kind, description: qty > 1 && !/^\d+\s*×/.test(name) ? `${qty} × ${name}` : name, items, kcal: tot('kcal'), protein_g: tot('protein_g'), carbs_g: tot('carbs_g'), fat_g: tot('fat_g'), source, confidence: conf,
       eaten_at: meal?.eaten_at ?? (day === today() ? new Date().toTimeString().slice(0, 5) : null) }
     const { error } = meal ? await supabase.from('tr_meals').update(row).eq('id', meal.id) : await supabase.from('tr_meals').insert(row)
@@ -250,6 +259,16 @@ function MealSheet({ day, meal, onClose, onSaved }: { day: string; meal?: Meal; 
                 {[0.5, 1, 1.5, 2].map(s => <button key={s} onClick={() => setS1(s)} className={`chip !py-1.5 !px-3 ${size === s ? '!bg-brand !text-surface' : ''}`}>×{s === 0.5 ? '½' : s === 1.5 ? '1½' : s}</button>)}
                 {!meal && <button className="ml-auto text-xs text-muted underline" onClick={() => { setBase(undefined); setItems([]); setTitle(''); setFavId(undefined); setQty(1); setSize(1) }}>Pick another</button>}
               </div>
+            </div>
+          )}
+          {meal && (
+            <div className="rounded-2xl bg-surface-2 p-3">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="label w-12">Ate</span>
+                {[25, 50, 75, 100].map(p => <button key={p} onClick={() => setAte1(p)} className={`chip !py-1.5 !px-3 ${ate === p ? '!bg-brand !text-surface' : '!bg-surface'}`}>{p === 25 ? '¼' : p === 50 ? '½' : p === 75 ? '¾' : 'All'}</button>)}
+                <label className="flex items-center gap-1 ml-auto"><input className="input !py-1 !px-2 w-16 num !text-base text-right" inputMode="numeric" value={ate} onChange={e => setAte1(Number(e.target.value))} aria-label="Percent eaten" /><span className="text-sm text-muted">%</span></label>
+              </div>
+              <p className="text-[11px] text-muted mt-1.5">Scales calories and macros to what you actually ate{ate < 100 ? ` — ${num(meal.kcal)} → ${num(tot('kcal'))} kcal` : ''}. Tap Save to keep it.</p>
             </div>
           )}
           {check && <p className="text-xs rounded-xl bg-warn/12 text-warn px-3 py-2">{check}</p>}
