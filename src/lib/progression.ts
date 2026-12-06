@@ -34,7 +34,7 @@ export function modeFor(day: string, phases: { name: string; start_date: string;
   return { kind: 'build', sets: null, label: ph || 'Build', why: `${ph || 'Build'}: progress — add weight when every set reaches the top of the range.` }
 }
 
-const roundTo = (kg: number, step: number) => Math.round(kg / step) * step
+const roundTo = (kg: number, step: number) => (step > 0 ? Math.round(kg / step) * step : kg)   // step 0 = warm-up sets that never progress
 const top = (s: Session) => Math.max(...s.sets.map(x => x.kg ?? 0))
 
 export function suggest(e: StrengthEx, past: Session[], mode?: Mode): Suggestion {

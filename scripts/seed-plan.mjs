@@ -77,7 +77,7 @@ function legs(phase, variant, light = false) {
   const scheme = light ? [3, 8] : phase === 'Rebuild' ? [3, 6] : phase === 'Base and qualifier' ? [4, 5] : phase === 'Strength-endurance' ? [3, 5] : [3, 4];
   const [sets, reps] = scheme;
   const ecc = phase === 'Strength-endurance' || phase === 'Ultra-specific' ? ' Lower every rep for 3 seconds.' : '';
-  const A = [{ name: 'Back squat', sets, reps, kg: null }, { name: 'Romanian deadlift', sets, reps, kg: null }, { name: 'Calf raise, straight knee', sets: 3, reps: 10, kg: null }, { name: 'Calf raise, bent knee', sets: 3, reps: 12, kg: null }];
+  const A = [{ name: 'Farmers carry', sets: 1, reps: 200, kg: null }, { name: 'Back squat (warm-up)', sets: 2, reps: 8, kg: null }, { name: 'Back squat', sets, reps, kg: null }, { name: 'Romanian deadlift', sets, reps, kg: null }, { name: 'Calf raise, straight knee', sets: 3, reps: 10, kg: null }, { name: 'Calf raise, bent knee', sets: 3, reps: 12, kg: null }];
   const B = [{ name: 'Bulgarian split squat', sets, reps, kg: null }, { name: 'Eccentric step-down', sets: 3, reps: 8, kg: null }, { name: 'Trap-bar deadlift', sets, reps, kg: null }, { name: 'Calf raise, straight knee', sets: 3, reps: 10, kg: null }];
   const title = light ? `Legs ${variant} (technique)` : `Legs ${variant} (heavy)`;
   const desc = (light ? 'Technique and moderate loads only — nothing that leaves you sore for the next run.' : `Heavy and low-rep: pick a load you could lift 2 more times than prescribed.${ecc}`) + ' At least 6 hours after the morning run, never within 48 h of a downhill session or long run. Log the kg so the strength trend works.';
