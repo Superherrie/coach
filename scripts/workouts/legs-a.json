@@ -7,7 +7,7 @@
   "equipment": "Barbell and rack (or Smith machine), dumbbells, step or plate for calves.",
   "when_to_use": "Quality-run days, at least 6 hours after the run. Never the day before a long run or within 5 days of a race that matters.",
   "exercises": [
-    { "key": "warmup-farmers-carry", "name": "Farmers carry", "type": "strength", "unit": "m", "sets": 1, "rep_min": 200, "rep_max": 200, "increment_kg": 2, "rest_s": 60, "load": "kettlebells or dumbbells (kg each hand)",
+    { "key": "warmup-farmers-carry", "name": "Farmers carry", "type": "strength", "unit": "m", "sets": 1, "rep_min": 200, "rep_max": 200, "increment_kg": 4, "rest_s": 60, "load": "kettlebells or dumbbells (total kg, both hands together)",
       "cues": ["Warm-up: stand tall, shoulders back and down, ribs down", "Short quick steps, look ahead", "Put them down before your posture breaks"],
       "why": "Warm-up: grip, trunk and hips switched on before the squats." },
     { "key": "warmup-back-squat", "name": "Back squat (warm-up)", "type": "strength", "unit": "reps", "sets": 2, "rep_min": 5, "rep_max": 8, "increment_kg": 0, "rest_s": 60, "load": "barbell — light",
