@@ -62,5 +62,13 @@ export function suggest(e: StrengthEx, past: Session[], mode?: Mode): Suggestion
   return { kg, reps: Math.min(max, best + 1), sets: n, dir: 'same', why: `Same ${kg} kg as last time (${work.map(s => s.reps ?? '–').join('/')} reps). Beat it: one more rep where you can, up to ${max}.` }
 }
 
+/** log-only people: no progression advice — just pre-fill what they did last time */
+export function repeatLast(e: StrengthEx, past: Session[]): Suggestion {
+  const last = past[0], n = e.sets ?? 3
+  if (!last) return { kg: null, reps: e.rep_max ?? e.rep_min ?? 0, sets: n, dir: 'new', why: '' }
+  const kg = top(last), work = last.sets.filter(s => (s.kg ?? 0) >= kg)
+  return { kg: kg || null, reps: Math.max(0, ...work.map(s => s.reps ?? 0)) || (e.rep_max ?? 0), sets: n, dir: 'same', why: '' }
+}
+
 /** Epley estimated one-rep max */
 export const e1rm = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + reps / 30))

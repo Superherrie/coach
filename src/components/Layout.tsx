@@ -6,7 +6,7 @@ import { callFn, useLoad } from '../lib/data'
 import { stamp } from '../lib/format'
 import { supabase } from '../lib/supabase'
 
-const NAV = [
+const NAV_ALL = [
   { to: '/', label: 'Today', icon: 'today', end: true },
   { to: '/plan', label: 'Plan', icon: 'calendar' },
   { to: '/trends', label: 'Trends', icon: 'chart' },
@@ -41,16 +41,18 @@ function SyncButton({ dark }: { dark?: boolean }) {
 }
 
 export default function Layout() {
-  const { member, signOut } = useAuth()
+  const { member, signOut, logOnly } = useAuth()
   const loc = useLocation(); const nav = useNavigate()
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
-  const TABS = NAV.filter(n => n.to !== '/settings' && n.to !== '/workouts')
+  // log-only people have no Plan or Coach; their bottom tabs are Today · Trends · + · Workouts · Settings
+  const NAV = logOnly ? NAV_ALL.filter(n => n.to !== '/plan' && n.to !== '/coach') : NAV_ALL
+  const TABS = logOnly ? NAV : NAV.filter(n => n.to !== '/settings' && n.to !== '/workouts')
 
   return (
     <div className="min-h-full md:flex">
       <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 bg-brand-deep text-[#eef1f3] p-5">
         <div className="flex items-center gap-3 mb-1"><Logo size={36} /><span className="display text-3xl">Coach</span></div>
-        <p className="text-xs text-white/50 pl-12 mb-6">Road to Comrades 2027</p>
+        <p className="text-xs text-white/50 pl-12 mb-6">{logOnly ? "Training and food log" : "Road to Comrades 2027"}</p>
         <nav className="flex-1 space-y-1">
           {NAV.map(n => (
             <NavLink key={n.to} to={n.to} end={n.end}

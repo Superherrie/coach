@@ -30,7 +30,8 @@ function MacroBar({ label, eaten, target, color }: { label: string; eaten: numbe
   )
 }
 
-export function FoodCard({ day, acts, body, deficit, fuel, openReq = 0 }: { day: string; acts: Activity[]; body: Body; deficit: number; fuel?: Fuel | null; openReq?: number }) {
+/** plain = log-only: what was eaten and burned, no targets or advice */
+export function FoodCard({ day, acts, body, deficit, fuel, openReq = 0, plain }: { day: string; acts: Activity[]; body: Body; deficit: number; fuel?: Fuel | null; openReq?: number; plain?: boolean }) {
   const { data: meals, reload } = useLoad(async () => (await supabase.from('tr_meals').select('*').eq('date', day).order('eaten_at', { nullsFirst: false }).order('created_at')).data as Meal[] ?? [], [day])
   const [add, setAdd] = useState(false); const [edit, setEdit] = useState<Meal>()
   useEffect(() => { if (openReq > 0) setAdd(true) }, [openReq])   // top-bar "Meal" shortcut
@@ -46,6 +47,26 @@ export function FoodCard({ day, acts, body, deficit, fuel, openReq = 0 }: { day:
   const mt = fuel ? { p: fuel.protein_g, c: fuel.carbs_g, f: fuel.fat_g }
     : (() => { const p = body.weight * 1.6, f = body.weight * 0.9; return { p, f, c: Math.max(body.weight * 2, (target - p * 4 - f * 9) / 4) } })()
   const pct = Math.min(100, (inK / Math.max(1, out.total)) * 100), tPct = Math.min(100, (target / Math.max(1, out.total)) * 100)
+  if (plain) return (
+    <Card title="Food" sub={`Burned about ${num(out.total)} kcal = resting ${num(out.base)} + training ${num(out.training)}`}
+      right={<button className="btn btn-primary !py-1.5 text-sm" onClick={() => setAdd(true)}><Icon name="plus" size={15} />Meal</button>}>
+      <div className="flex items-baseline justify-between text-sm">
+        <span><b className="display text-2xl num">{num(inK)}</b> <span className="text-muted">kcal eaten</span></span>
+        <span className="text-muted num">Protein {Math.round(P)} g · Carbs {Math.round(C)} g · Fat {Math.round(F)} g</span>
+      </div>
+      <ul className="mt-3 divide-y divide-line">
+        {(meals ?? []).map(m => (
+          <li key={m.id}><button className="w-full flex items-center gap-3 py-2 text-left" onClick={() => setEdit(m)}>
+            <span className="label w-16 shrink-0">{m.meal}</span>
+            <span className="flex-1 min-w-0 text-sm truncate">{m.description}</span>
+            <span className="num text-sm font-medium">{num(m.kcal)}</span>
+          </button></li>
+        ))}
+      </ul>
+      {!meals?.length && <Empty>Snap a photo or say what you ate.</Empty>}
+      {(add || edit) && <MealSheet day={day} meal={edit} onClose={() => { setAdd(false); setEdit(undefined) }} onSaved={() => { setAdd(false); setEdit(undefined); void reload() }} />}
+    </Card>
+  )
   return (
     <Card title="Food" sub={`Out ${num(out.total)} kcal = resting ${num(out.base)}${body.bmrFrom ? ` (InBody ${body.bmrFrom})` : ''} + training ${num(out.training)} · target ${num(target)}${fuel?.deficit_kcal != null ? ` (${fuel.deficit_kcal ? `${fuel.deficit_kcal} below, ` : 'no deficit, '}coach)` : fuel ? ' (coach)' : ` (${deficit} below)`}`}
       right={<button className="btn btn-primary !py-1.5 text-sm" onClick={() => setAdd(true)}><Icon name="plus" size={15} />Meal</button>}>

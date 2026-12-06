@@ -29,7 +29,7 @@ class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
 }
 
 function Shell() {
-  const { session, member, loading } = useAuth()
+  const { session, member, loading, logOnly } = useAuth()
   if (loading) return <div className="h-full grid place-items-center text-muted">Loading…</div>
   if (!session || !member) return <Login />
   if (member.must_change_pw) return <ChangePassword />
@@ -37,9 +37,9 @@ function Shell() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Boundary><Today /></Boundary>} />
-        <Route path="plan" element={<Boundary><Plan /></Boundary>} />
+        <Route path="plan" element={logOnly ? <Navigate to="/" replace /> : <Boundary><Plan /></Boundary>} />
         <Route path="trends" element={<Boundary><Trends /></Boundary>} />
-        <Route path="coach" element={<Boundary><Coach /></Boundary>} />
+        <Route path="coach" element={logOnly ? <Navigate to="/" replace /> : <Boundary><Coach /></Boundary>} />
         <Route path="settings" element={<Boundary><Settings /></Boundary>} />
         <Route path="workouts" element={<Boundary><Workouts /></Boundary>} />
         <Route path="body" element={<Boundary><Body /></Boundary>} />

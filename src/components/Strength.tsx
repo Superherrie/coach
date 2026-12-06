@@ -4,7 +4,8 @@ import Icon from './Icon'
 import { Card, Scale } from './ui'
 import { getEvents, getPhases, getPlanned, getSets, useLoad } from '../lib/data'
 import { addDays, dmy, monday, today } from '../lib/format'
-import { e1rm, history, modeFor, suggest, type Mode, type Suggestion } from '../lib/progression'
+import { e1rm, history, modeFor, repeatLast, suggest, type Mode, type Suggestion } from '../lib/progression'
+import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import type { GymSet } from '../lib/types'
 import type { WEx, Workout } from '../pages/Workouts'
@@ -116,7 +117,9 @@ function prs(exs: ExS[], rows: Record<string, Row[]>, past: GymSet[]) {
  *  Swap trades an exercise for one of its alternatives (with that exercise's own history and suggestion) */
 export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }) {
   const nav = useNavigate()
-  const { mode, sets: past, ready } = useSuggestions(w)
+  const { logOnly } = useAuth()                       // log-only: last time's numbers, no advice
+  const { mode: planMode, sets: past, ready } = useSuggestions(w)
+  const mode = logOnly ? undefined : planMode
   const base = w.exercises as ExS[]
   // the session in progress (start time, sets, swaps) survives the phone killing the app between sets
   const draftKey = `tr-player:${w.id}:${today()}`
@@ -131,7 +134,7 @@ export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }
   const started = useRef(draft?.started ?? Date.now())
 
   const exs = useMemo(() => base.map(e => resolve(e, pick[e.key])), [base, pick])
-  const per = useMemo(() => Object.fromEntries(exs.map(e => { const h = history(past, e.name); return [e.key, { s: suggest(e, h, mode), past: h }] })), [exs, past, mode])
+  const per = useMemo(() => Object.fromEntries(exs.map(e => { const h = history(past, e.name); return [e.key, { s: logOnly ? repeatLast(e, h) : suggest(e, h, mode), past: h }] })), [exs, past, mode, logOnly])
   const freshRows = (e: ExS, s?: Suggestion): Row[] => {
     const n = e.unit ? (e.sets ?? 1) : s && s.sets > 0 ? s.sets : (e.sets ?? 3)
     return [...Array(n)].map(() => ({ kg: s?.kg != null ? String(s.kg) : '', reps: String(s?.reps || e.rep_max || ''), rir: '', done: false }))
@@ -155,7 +158,7 @@ export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }
 
   function swap(orig: ExS, i: number) {
     const ne = resolve(orig, i)
-    const s = suggest(ne, history(past, ne.name), mode)
+    const s = logOnly ? repeatLast(ne, history(past, ne.name)) : suggest(ne, history(past, ne.name), mode)
     setPick(p => ({ ...p, [orig.key]: i }))
     setRows(r => ({ ...r, [orig.key]: freshRows(ne, s) }))
     setSwapOpen(undefined)
@@ -222,7 +225,7 @@ export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }
       <ModeBanner m={mode} />
       {exs.map((e, idx) => { const x = per[e.key]; const orig = base[idx]; const alts = orig.alts ?? []; const cur = pick[e.key] ?? -1; return (
         <Card key={e.key} title={e.name} sub={`${dosage(e, x?.s.sets)} · ${e.load ?? ''} · rest ${Math.round((e.rest_s ?? 90) / 60 * 10) / 10} min`}
-          right={<span className="flex items-center gap-2">{alts.length > 0 && <button className="chip !py-1" onClick={() => setSwapOpen(o => (o === e.key ? undefined : e.key))}>⇄ Swap</button>}{!e.unit && <Dir s={x?.s} />}</span>}>
+          right={<span className="flex items-center gap-2">{alts.length > 0 && <button className="chip !py-1" onClick={() => setSwapOpen(o => (o === e.key ? undefined : e.key))}>⇄ Swap</button>}{!e.unit && !logOnly && <Dir s={x?.s} />}</span>}>
           {swapOpen === e.key && (
             <div className="mb-2 flex flex-wrap gap-1.5">
               {[-1, ...alts.map((_, i) => i)].map(i => { const n = i < 0 ? orig.name : alts[i].name; const last = history(past, n)[0]; return (
@@ -232,7 +235,7 @@ export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }
               <p className="w-full text-[11px] text-muted">Swapping resets this exercise's sets and uses its own last weights. The date is when you last did it.</p>
             </div>
           )}
-          {x?.s && !e.unit && <p className={`text-xs mb-2 ${x.s.dir === 'up' ? 'text-good' : x.s.dir === 'down' || x.s.dir === 'hold' ? 'text-warn' : 'text-muted'}`}>{x.s.why}</p>}
+          {x?.s && !e.unit && !logOnly && <p className={`text-xs mb-2 ${x.s.dir === 'up' ? 'text-good' : x.s.dir === 'down' || x.s.dir === 'hold' ? 'text-warn' : 'text-muted'}`}>{x.s.why}</p>}
           <div className="space-y-1.5">
             <div className="grid grid-cols-[2rem_1fr_1fr_3.6rem_2.6rem] gap-1.5 text-[11px] text-muted px-1"><span>Set</span><span>kg{e.load?.includes('each') ? ' (each)' : ''}</span><span>{e.unit === 'm' ? 'Metres' : e.unit ?? `Reps${e.per_side ? '/leg' : ''}`}</span><span title="Reps in reserve: how many more you could have done">In tank</span><span /></div>
             {(rows[e.key] ?? []).map((r, i) => (
@@ -254,7 +257,7 @@ export function StrengthPlayer({ w, onExit }: { w: Workout; onExit: () => void }
           </details>}
         </Card>
       ) })}
-      <p className="text-[11px] text-muted -mt-2">"In tank" = reps in reserve: how many more you could have done (0 = failure). Weight only goes up when the last set wasn't to failure.</p>
+      <p className="text-[11px] text-muted -mt-2">"In tank" = reps in reserve: how many more you could have done (0 = failure).{logOnly ? '' : " Weight only goes up when the last set wasn't to failure."}</p>
 
       <Card title="How did it feel?">
         <Scale value={rpe} onChange={setRpe} min={1} max={10} labels={['easy', 'max effort']} />

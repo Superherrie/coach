@@ -228,6 +228,9 @@ Deno.serve(async (req) => {
         for (const m of ms ?? []) {
           const { count } = await admin.from("tr_planned").select("id", { count: "exact", head: true }).eq("user_id", m.user_id);
           if (!count) continue;
+          // log-only members record sessions and meals — no reviews
+          const { data: st } = await admin.from("tr_settings").select("log_only").eq("user_id", m.user_id).maybeSingle();
+          if (st?.log_only) { out.push({ user_id: m.user_id, skipped: "log_only" }); continue; }
           const r = await fetch(`${url}/functions/v1/tr-coach`, { method: "POST", headers: { "Content-Type": "application/json", "x-cron-token": cron! }, body: JSON.stringify({ ...body, user_id: m.user_id }) });
           out.push({ user_id: m.user_id, status: r.status });
         }
@@ -244,6 +247,10 @@ Deno.serve(async (req) => {
     const who = me?.display_name ?? "the athlete";
     const mode: "daily" | "weekly" | "chat" | "insight" = body.mode === "chat" ? "chat" : body.mode === "insight" ? "insight" : body.mode === "weekly" ? "weekly" : "daily";
     const review = mode === "daily" || mode === "weekly";
+    if (review && !body.guard_dry_run) {
+      const { data: lo } = await admin.from("tr_settings").select("log_only").eq("user_id", uid).maybeSingle();
+      if (lo?.log_only) return json({ ok: true, skipped: "log_only" });
+    }
     if (mode === "chat" && !String(body.message ?? "").trim()) return json({ error: "message required" }, 400);
     if (mode === "insight" && (!body.chart || !body.data)) return json({ error: "chart and data required" }, 400);
 

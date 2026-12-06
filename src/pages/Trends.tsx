@@ -10,6 +10,7 @@ import Icon from '../components/Icon'
 import { addDays, dm, monday, num, pace, today } from '../lib/format'
 import { e1rm, PMC_DAYS, pmc, rolling } from '../lib/load'
 import { useSynced } from './Today'
+import { useAuth } from '../context/AuthContext'
 
 const RANGES = [{ k: 42, l: '6 wk' }, { k: 91, l: '3 mo' }, { k: 182, l: '6 mo' }, { k: 365, l: '1 yr' }]
 const tick = (d: string) => dm(d)
@@ -17,6 +18,7 @@ const H = 200
 
 export default function Trends() {
   const [days, setDays] = useState(91)
+  const { logOnly } = useAuth()
   const t = today(), from = addDays(t, -days), warm = addDays(t, -PMC_DAYS)
   const { data, reload } = useLoad(async () => {
     const [acts, well, planned, sets, settings, events, meals] = await Promise.all([getActs(warm, t), getWellness(from, t), getPlanned(from, addDays(t, 210)), getSets(from), getSettings(), getEvents(),
@@ -180,7 +182,8 @@ export default function Trends() {
   // join the projection on: its first point sits on the last 7-day average, the rest are weekly points after the last day shown
   const lastPast = weightPast.length ? weightPast[weightPast.length - 1].date : t
   const weightRows = [...weightPast.map(r => { const a = v.kgAhead.find(x => x.date === r.date); return a ? { ...r, kgGoal: a.kgGoal, kgCal: a.kgCal } : r }), ...v.kgAhead.filter(x => x.date > lastPast)]
-  const hasGoalPath = v.kgAhead.some(x => x.kgGoal != null), hasCalPath = v.kgAhead.some(x => x.kgCal != null)
+  const hasGoalPath = !logOnly && v.kgAhead.some(x => x.kgGoal != null), hasCalPath = !logOnly && v.kgAhead.some(x => x.kgCal != null)
+  const hide = logOnly ? 'hidden' : ''          // log-only: no plan, fitness-model or Garmin-only charts
   const whtr = v.lastWaist && h ? v.lastWaist / h : null
   const avgPct = (() => { const z = v.zones.slice(-4); return z.length ? Math.round(z.reduce((s, x) => s + x.easy, 0) / z.length) : null })()
   const range = RANGES.find(r => r.k === days)?.l ?? `${days} days`
@@ -205,6 +208,8 @@ export default function Trends() {
     inbody: { key: 'inbody', title: 'InBody: muscle and fat', range, about: 'InBody scans: skeletal muscle mass kg, body fat mass kg and visceral fat level. During a fat-loss phase the goal is fat down with muscle holding.', data: v.inbody },
     ftp: { key: 'ftp', title: 'FTP', range, about: `FTP as intervals.icu applied it per ride; working value ${data.settings.ftp_w ?? 310} W.`, data: v.ftp },
   }
+  // the insight button asks Claude about a chart — not for log-only people
+  const aiOf = <K extends keyof typeof AI>(k: K) => (logOnly ? undefined : AI[k])
 
   return (
     <div className="space-y-4 py-3">
@@ -214,13 +219,13 @@ export default function Trends() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        <Stat label="Fitness" value={num(v.nowP?.fitness)} sub={v.ramp != null ? `${v.ramp >= 0 ? '+' : ''}${num(v.ramp)} in 4 weeks` : ''} tone={v.ramp != null && v.ramp > 8 ? 'warn' : undefined} />
-        <Stat label="Form" value={num(v.nowP?.form)} sub="fitness − fatigue" tone={(v.nowP?.form ?? 0) < -25 ? 'bad' : undefined} />
-        <Stat label="Weight" value={v.lastKg ? `${num(v.lastKg, 1)}` : '—'} sub={`goal ≤ ${data.settings.goal_weight_kg ?? 91} kg by mid-May`} />
+        {!logOnly && <Stat label="Fitness" value={num(v.nowP?.fitness)} sub={v.ramp != null ? `${v.ramp >= 0 ? '+' : ''}${num(v.ramp)} in 4 weeks` : ''} tone={v.ramp != null && v.ramp > 8 ? 'warn' : undefined} />}
+        {!logOnly && <Stat label="Form" value={num(v.nowP?.form)} sub="fitness − fatigue" tone={(v.nowP?.form ?? 0) < -25 ? 'bad' : undefined} />}
+        <Stat label="Weight" value={v.lastKg ? `${num(v.lastKg, 1)}` : '—'} sub={logOnly ? 'latest weigh-in' : `goal ≤ ${data.settings.goal_weight_kg ?? 91} kg by mid-May`} />
         <Stat label="Waist / height" value={whtr ? whtr.toFixed(2) : '—'} sub={v.lastWaist ? `${v.lastWaist} cm${h ? '' : ' · add height in Settings'}` : 'log waist in check-in'} tone={whtr ? (whtr < 0.5 ? 'good' : 'warn') : undefined} />
       </div>
 
-      <Card ai={AI.pmc} title="Fitness, fatigue and form" sub={`Daily training load as fitness (42-day) and fatigue (7-day). Dashed = what the plan would do to race day (fitness ${num(v.atRace?.fitness)} on ${dm(v.race)}).`}>
+      <Card className={hide} ai={aiOf('pmc')} title="Fitness, fatigue and form" sub={`Daily training load as fitness (42-day) and fatigue (7-day). Dashed = what the plan would do to race day (fitness ${num(v.atRace?.fitness)} on ${dm(v.race)}).`}>
         <Legend items={[{ label: 'Fitness', color: 'var(--s2)' }, { label: 'Fatigue', color: 'var(--s1)' }, { label: 'Planned', color: 'var(--muted)', dashed: true }]} />
         <FitChart height={H}>
           <LineChart data={v.pm} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
@@ -245,7 +250,7 @@ export default function Trends() {
         <p className="text-xs text-muted mt-1">Below −25 (red line) = deep fatigue; the coach eases the next day. Fitness rising more than ~8 a month is a fast ramp.</p>
       </Card>
 
-      <Card ai={AI.volume} title="Running volume" sub="Weekly km done against the planned km (the plan's ceiling), and the week's longest run. Faded bars and dashed line after this week = what the plan has ahead.">
+      <Card className={hide} ai={aiOf('volume')} title="Running volume" sub="Weekly km done against the planned km (the plan's ceiling), and the week's longest run. Faded bars and dashed line after this week = what the plan has ahead.">
         <Legend items={[{ label: 'Run km', color: 'var(--s1)', box: true }, { label: 'Plan ahead', color: 'color-mix(in srgb, var(--s1) 35%, transparent)', box: true }, { label: 'Planned to date', color: 'var(--muted)', dashed: true }, { label: 'Longest run', color: 'var(--s2)' }, { label: 'Planned long run', color: 'var(--s2)', dashed: true }]} />
         <FitChart height={H}>
           <ComposedChart data={v.wkAll} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
@@ -261,7 +266,7 @@ export default function Trends() {
         </FitChart>
       </Card>
 
-      <Card ai={AI.hours} title="Hours by type" sub="Weekly training time; faded = planned from tomorrow. Upper-body gym is recovery-grade and counts at 30% in the load.">
+      <Card ai={aiOf('hours')} title="Hours by type" sub="Weekly training time; faded = planned from tomorrow. Upper-body gym is recovery-grade and counts at 30% in the load.">
         <Legend items={[{ label: 'Run', color: 'var(--s1)', box: true }, { label: 'Ride', color: 'var(--s2)', box: true }, { label: 'Legs', color: 'var(--s3)', box: true }, { label: 'Upper', color: 'var(--s7)', box: true }, { label: 'Other', color: 'var(--s-other)', box: true }]} />
         <FitChart height={H}>
           <BarChart data={v.wkAll} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
@@ -281,7 +286,7 @@ export default function Trends() {
       </Card>
 
       <div className="grid md:grid-cols-2 gap-4">
-        <Card ai={AI.rhr} title="Resting heart rate" sub="Morning value from Garmin, 7-day average">
+        <Card className={hide} ai={aiOf('rhr')} title="Resting heart rate" sub="Morning value from Garmin, 7-day average">
           {v.well.some(w => w.rhr) ? <>
             <Legend items={[{ label: 'Daily', color: 'var(--s8)' }, { label: '7-day', color: 'var(--ink)' }]} />
             <FitChart height={170}>
@@ -293,7 +298,7 @@ export default function Trends() {
               </LineChart>
             </FitChart></> : <Empty>Comes from your Garmin once intervals.icu is connected.</Empty>}
         </Card>
-        <Card ai={AI.hrv} title="HRV" sub="Overnight HRV (rMSSD) from Garmin, 7-day average — falling = fatigue or illness">
+        <Card className={hide} ai={aiOf('hrv')} title="HRV" sub="Overnight HRV (rMSSD) from Garmin, 7-day average — falling = fatigue or illness">
           {v.well.some(w => w.hrv) ? <>
             <Legend items={[{ label: 'Nightly', color: 'var(--s3)' }, { label: '7-day', color: 'var(--ink)' }]} />
             <FitChart height={170}>
@@ -305,7 +310,7 @@ export default function Trends() {
               </LineChart>
             </FitChart></> : <Empty>Comes from your Garmin once intervals.icu is connected.</Empty>}
         </Card>
-        <Card ai={AI.weight} title="Weight" sub={`Daily weigh-ins and 7-day average · checkpoint ≤ ${data.settings.goal_weight_kg ?? 91} kg mid-May`}>
+        <Card ai={aiOf('weight')} title="Weight" sub={logOnly ? 'Weigh-ins and 7-day average' : `Daily weigh-ins and 7-day average · checkpoint ≤ ${data.settings.goal_weight_kg ?? 91} kg mid-May`}>
           {v.well.some(w => w.kg) ? <>
             <Legend items={[{ label: 'Weigh-in', color: 'var(--s2)' }, { label: '7-day', color: 'var(--ink)' }, { label: 'Goal', color: 'var(--good)', dashed: true },
               ...(hasGoalPath ? [{ label: `Path to goal by ${dm(v.goalDate)}`, color: 'var(--s5)', dashed: true }] : []),
@@ -323,7 +328,7 @@ export default function Trends() {
               </LineChart>
             </FitChart></> : <Empty>Log weight in the check-in (or a Garmin scale syncs it).</Empty>}
         </Card>
-        <Card ai={AI.waist} title="Waist" sub={h ? `cm · waist-to-height under 0.50 = under ${Math.round(h * 0.5)} cm` : 'cm · add your height in Settings for the ratio'}>
+        <Card ai={aiOf('waist')} title="Waist" sub={h ? `cm · waist-to-height under 0.50 = under ${Math.round(h * 0.5)} cm` : 'cm · add your height in Settings for the ratio'}>
           {v.well.some(w => w.waist) ? (
             <FitChart height={170}>
               <LineChart data={v.well.filter(w => w.waist)} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
@@ -336,7 +341,7 @@ export default function Trends() {
         </Card>
       </div>
 
-      <Card ai={AI.bodyfat} title="Body fat" sub="Tape estimate (waist + neck + height) and progress-photo reads. Trend matters more than any one number."
+      <Card ai={aiOf('bodyfat')} title="Body fat" sub="Tape estimate (waist + neck + height) and progress-photo reads. Trend matters more than any one number."
         right={<Link to="/body" className="chip !py-1 !px-2.5"><Icon name="camera" size={13} />Photos</Link>}>
         {v.bf.length ? <>
           <Legend items={[{ label: 'Tape (Navy)', color: 'var(--s5)' }, { label: 'Photo read', color: 'var(--s7)' }, ...(v.bf.some(x => x.inbody != null) ? [{ label: 'InBody', color: 'var(--s2)' }] : [])]} />
@@ -353,7 +358,7 @@ export default function Trends() {
       </Card>
 
       {v.inbody.length > 0 && (
-        <Card ai={AI.inbody} title="InBody: muscle and fat" sub="Skeletal muscle and body fat mass (kg) per scan. Fat down with muscle holding is the goal."
+        <Card ai={aiOf('inbody')} title="InBody: muscle and fat" sub="Skeletal muscle and body fat mass (kg) per scan. Fat down with muscle holding is the goal."
           right={<Link to="/body" className="chip !py-1 !px-2.5"><Icon name="plus" size={13} />Scan</Link>}>
           <Legend items={[{ label: 'Muscle kg', color: 'var(--s1)' }, { label: 'Fat kg', color: 'var(--s4)' }]} />
           <FitChart height={180}>
@@ -367,10 +372,10 @@ export default function Trends() {
         </Card>
       )}
 
-      <CaloriesCard ai={AI.calories} days={v.calDays} weeks={v.cal} sum={v.calSum} />
+      <CaloriesCard ai={aiOf('calories')} days={v.calDays} weeks={v.cal} sum={v.calSum} />
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <Card ai={AI.runEff} title="Easy-run efficiency" sub="Metres per minute per heartbeat on easy runs (higher = fitter at the same effort). Uses grade-adjusted pace where Garmin has it.">
+      <div className={`grid md:grid-cols-2 gap-4 ${hide}`}>
+        <Card className={hide} ai={aiOf('runEff')} title="Easy-run efficiency" sub="Metres per minute per heartbeat on easy runs (higher = fitter at the same effort). Uses grade-adjusted pace where Garmin has it.">
           {v.easyRuns.length >= 2 ? (
             <FitChart height={180}>
               <ScatterChart margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
@@ -381,7 +386,7 @@ export default function Trends() {
               </ScatterChart>
             </FitChart>) : <Empty>Needs a few easy runs from Garmin.</Empty>}
         </Card>
-        <Card ai={AI.rideEff} title="Easy-ride efficiency" sub="Watts per heartbeat on easy rides (your 1.74–1.93 range in Oct 2026). Compare within type only.">
+        <Card className={hide} ai={aiOf('rideEff')} title="Easy-ride efficiency" sub="Watts per heartbeat on easy rides (your 1.74–1.93 range in Oct 2026). Compare within type only.">
           {v.easyRides.length >= 2 ? (
             <FitChart height={180}>
               <ScatterChart margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
@@ -394,7 +399,7 @@ export default function Trends() {
         </Card>
       </div>
 
-      <Card ai={AI.zones} title="Run intensity (80/20)" sub={`Share of running time by HR zone. Target about 80% easy (Z1–Z2).${avgPct != null ? ` Last 4 weeks: ${avgPct}% easy.` : ''}`}>
+      <Card className={hide} ai={aiOf('zones')} title="Run intensity (80/20)" sub={`Share of running time by HR zone. Target about 80% easy (Z1–Z2).${avgPct != null ? ` Last 4 weeks: ${avgPct}% easy.` : ''}`}>
         {v.zones.length ? <>
           <Legend items={[{ label: 'Easy Z1–2', color: 'var(--s3)', box: true }, { label: 'Moderate Z3', color: 'var(--s4)', box: true }, { label: 'Hard Z4–5', color: 'var(--s8)', box: true }]} />
           <FitChart height={170}>
@@ -410,7 +415,7 @@ export default function Trends() {
       </Card>
 
       <div className="grid md:grid-cols-2 gap-4">
-        <Card ai={AI.gym} title="Leg strength" sub="Best estimated one-rep max per session (from kg × reps you log)">
+        <Card ai={aiOf('gym')} title="Leg strength" sub="Best estimated one-rep max per session (from kg × reps you log)">
           {v.gym.length ? <>
             <Legend items={v.liftsSeen.map((l, i) => ({ label: l, color: ['var(--s3)', 'var(--s2)', 'var(--s1)', 'var(--s7)'][i] }))} />
             <FitChart height={180}>
@@ -421,7 +426,7 @@ export default function Trends() {
               </LineChart>
             </FitChart></> : <Empty>Log kg on your leg sessions and the trend appears here.</Empty>}
         </Card>
-        <Card ai={AI.compliance} title="Plan compliance" sub="Share of planned sessions done each week">
+        <Card className={hide} ai={aiOf('compliance')} title="Plan compliance" sub="Share of planned sessions done each week">
           <FitChart height={180}>
             <BarChart data={v.wk.filter(w => w.pct != null)} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
               <CartesianGrid {...GRID} /><XAxis dataKey="wk" {...AXIS} tickFormatter={tick} minTickGap={30} /><YAxis {...AXIS} domain={[0, 100]} />
@@ -433,7 +438,7 @@ export default function Trends() {
       </div>
 
       {v.ftp.length > 0 && (
-        <Card ai={AI.ftp} title="FTP" sub={`As intervals.icu applied it per ride · working value ${data.settings.ftp_w ?? 310} W`}>
+        <Card className={hide} ai={aiOf('ftp')} title="FTP" sub={`As intervals.icu applied it per ride · working value ${data.settings.ftp_w ?? 310} W`}>
           <FitChart height={150}>
             <LineChart data={v.ftp} margin={{ top: 5, right: 5, left: -15, bottom: 0 }}>
               <CartesianGrid {...GRID} /><XAxis dataKey="date" {...AXIS} tickFormatter={tick} minTickGap={40} /><YAxis {...AXIS} domain={['dataMin - 10', 'dataMax + 10']} />

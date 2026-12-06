@@ -90,6 +90,7 @@ function Video({ e }: { e: WEx }) {
 
 function WorkoutDetail({ w, last, onEdit }: { w: Workout; last?: string; onEdit?: () => void }) {
   const [play, setPlay] = useState(false); const [adding, setAdding] = useState(false)
+  const { logOnly } = useAuth()
   const strength = w.category === 'strength'
   if (play) return strength ? <StrengthPlayer w={w} onExit={() => setPlay(false)} /> : <Player w={w} onExit={() => setPlay(false)} />
   return (
@@ -105,7 +106,7 @@ function WorkoutDetail({ w, last, onEdit }: { w: Workout; last?: string; onEdit?
         {onEdit && <button className="btn btn-ghost" onClick={onEdit}><Icon name="edit" size={16} />Edit</button>}
       </div>
       {adding && <AddToPlan w={w} onClose={() => setAdding(false)} />}
-      {strength && <NextWeights w={w} />}
+      {strength && !logOnly && <NextWeights w={w} />}
       {w.summary && <p className="text-sm">{w.summary}</p>}
       <div className="text-xs text-muted space-y-0.5">{w.when_to_use && <p><b className="text-ink">When:</b> {w.when_to_use}</p>}{w.equipment && <p><b className="text-ink">Kit:</b> {w.equipment}</p>}</div>
       {w.exercises.map((e, i) => (

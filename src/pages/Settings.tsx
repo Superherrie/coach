@@ -14,7 +14,13 @@ import { useAuth } from '../context/AuthContext'
 import type { Settings as S } from '../lib/types'
 
 export default function Settings() {
-  const { signOut, member } = useAuth()
+  const { signOut, member, logOnly, refresh } = useAuth()
+  async function setMode(on: boolean) {
+    setBusy(true)
+    const { error } = await supabase.from('tr_settings').update({ log_only: on, updated_at: new Date().toISOString() }).eq('user_id', await myId())
+    setMsg(error ? error.message : on ? 'Log only: the plan, coach and suggestions are off.' : 'Full coach is back on.'); setBusy(false)
+    await refresh(); void reload()
+  }
   const { data, reload } = useLoad(async () => {
     const [s, keySet, log] = await Promise.all([getSettings(), supabase.rpc('tr_icu_key_set'), supabase.from('tr_sync_log').select('*').order('created_at', { ascending: false }).limit(5)])
     return { s, keySet: !!keySet.data, log: log.data ?? [] }
@@ -48,6 +54,14 @@ export default function Settings() {
       <h1 className="display text-3xl leading-none">Settings</h1>
       {msg && <p className="text-sm rounded-xl bg-surface-2 px-3 py-2">{msg}</p>}
 
+      <Card title="How you use the app" sub={logOnly ? 'Log only: you record sessions and meals. No plan, coach or suggestions.' : 'Full coach: plan, daily review, targets and suggestions.'}>
+        <div className="flex flex-wrap gap-1.5">
+          <button className={`chip !py-1.5 !px-3 ${logOnly ? '!bg-brand !text-surface' : ''}`} disabled={busy} onClick={() => !logOnly && void setMode(true)}>Log only</button>
+          <button className={`chip !py-1.5 !px-3 ${!logOnly ? '!bg-brand !text-surface' : ''}`} disabled={busy} onClick={() => logOnly && void setMode(false)}>Full coach</button>
+        </div>
+        <p className="text-[11px] text-muted mt-2">Switching doesn't delete anything — your plan and history are kept either way.</p>
+      </Card>
+
       <Card title="Garmin via intervals.icu" sub={data.keySet ? `Connected${data.s.icu_connected_at ? ` ${stamp(data.s.icu_connected_at)}` : ''} · syncs every morning at 05:15` : 'Not connected yet'}>
         <ol className="text-sm text-muted list-decimal pl-5 space-y-1 mb-3">
           <li>Sign up free at intervals.icu and connect <b>Garmin Connect</b> (Settings → Connections). Tick the wellness boxes so resting HR, HRV, sleep and weight come across.</li>
@@ -68,32 +82,32 @@ export default function Settings() {
         {data.log.length > 0 && <ul className="mt-3 text-xs text-muted space-y-0.5">{data.log.map(l => <li key={l.id} className={l.ok ? '' : 'text-bad'}>{stamp(l.created_at)} · {l.ok ? `${l.detail?.activities ?? 0} sessions, ${l.detail?.wellness ?? 0} wellness days` : l.detail?.error}</li>)}</ul>}
       </Card>
 
-      <PacesCard paces={(data.s.paces as Paces | null) ?? null} onSaved={() => void reload()} />
+      {!logOnly && <PacesCard paces={(data.s.paces as Paces | null) ?? null} onSaved={() => void reload()} />}
 
-      <Card title="You" sub="Used for zones, targets and the waist-to-height ratio">
+      <Card title="You" sub={logOnly ? 'Used for the calories-burned estimate' : 'Used for zones, targets and the waist-to-height ratio'}>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
           {num('height_cm', 'Height cm')}
-          {num('goal_weight_kg', 'Goal weight kg', 'mid-May checkpoint')}
-          {num('ftp_w', 'FTP W')}
-          {num('max_hr', 'Max HR (bike)')}
-          {num('run_max_hr', 'Max HR (run)', 'once known')}
-          {num('easy_run_hr_cap', 'Easy-run HR cap', 'until the 10 km TT')}
+          {!logOnly && num('goal_weight_kg', 'Goal weight kg', 'mid-May checkpoint')}
+          {!logOnly && num('ftp_w', 'FTP W')}
+          {!logOnly && num('max_hr', 'Max HR (bike)')}
+          {!logOnly && num('run_max_hr', 'Max HR (run)', 'once known')}
+          {!logOnly && num('easy_run_hr_cap', 'Easy-run HR cap', 'until the 10 km TT')}
           {num('birth_year', 'Birth year', 'for resting burn')}
           {num('activity_factor', 'Non-exercise factor', '1.2 desk · 1.35 on your feet')}
-          {num('kcal_deficit', 'Daily deficit kcal', 'target = out − this')}
+          {!logOnly && num('kcal_deficit', 'Daily deficit kcal', 'target = out − this')}
         </div>
         <label className="block mt-3"><span className="label">Sex</span>
           <select className="input mt-1" value={f.sex ?? ''} onChange={e => setF({ ...f, sex: e.target.value })}><option value="">—</option><option value="male">Male</option><option value="female">Female</option></select></label>
-        <label className="block mt-3"><span className="label">About you for the coach — goal, event and date, history, injuries, weekly availability</span>
+        {!logOnly && <><label className="block mt-3"><span className="label">About you for the coach — goal, event and date, history, injuries, weekly availability</span>
           <span className="block text-[11px] text-muted">Your permanent profile. Change it when something fundamental changes.</span>
           <textarea className="input mt-1 text-sm" rows={6} value={f.coach_profile ?? ''} onChange={e => setF({ ...f, coach_profile: e.target.value })} placeholder="e.g. Goal: Two Oceans half marathon, 11 Apr 2027, under 2:10. Running 3×/week, 25 km. Old knee niggle on long downhills. Gym Mon/Thu evenings." /></label>
-        <label className="block mt-3"><span className="label">Notes for the coach</span><span className="block text-[11px] text-muted">Short practical notes. Decisions from chat go to Coach memory below by themselves.</span><textarea className="input mt-1" rows={3} value={f.notes ?? ''} onChange={e => setF({ ...f, notes: e.target.value })} placeholder="e.g. Away 3–7 Dec, gym closed on Sundays, prefer long runs Saturday" /></label>
+        <label className="block mt-3"><span className="label">Notes for the coach</span><span className="block text-[11px] text-muted">Short practical notes. Decisions from chat go to Coach memory below by themselves.</span><textarea className="input mt-1" rows={3} value={f.notes ?? ''} onChange={e => setF({ ...f, notes: e.target.value })} placeholder="e.g. Away 3–7 Dec, gym closed on Sundays, prefer long runs Saturday" /></label></>}
       </Card>
 
-      <CoachMemory />
-      <Races />
+      {!logOnly && <CoachMemory />}
+      {!logOnly && <Races />}
 
-      <Card title="Coach">
+      {!logOnly && <Card title="Coach">
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={f.coach_auto ?? true} onChange={e => setF({ ...f, coach_auto: e.target.checked })} />
           <span>Apply small changes automatically (swap or trim a session in the next 7 days). Long runs, weekly volume and phases always come to you as a proposal.</span></label>
         <label className="block mt-3"><span className="label">Model</span>
@@ -102,7 +116,7 @@ export default function Settings() {
             <option value="claude-sonnet-5-5">Claude Sonnet 5.5 — about half the cost</option>
           </select></label>
         <p className="text-[11px] text-muted mt-2">Runs once a day at 05:25 after the Garmin sync, and whenever you ask.</p>
-      </Card>
+      </Card>}
 
       {member?.role === 'owner' && <ApiSpend />}
       {member?.role === 'owner' && <Users />}
