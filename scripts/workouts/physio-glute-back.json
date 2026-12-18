@@ -1,0 +1,26 @@
+{
+  "id": "physio-glute-back",
+  "name": "Physio: glute and lower back",
+  "category": "recovery",
+  "summary": "The home programme from the physio (18 Dec 2026) for the glute spasm and lower-back stiffness: glute stretch, sitting nerve sliders, side bending and rotation to the left, and a tennis-ball release. About 10 minutes. Gentle — nothing should flare the pain or tingling.",
+  "duration_min": 10,
+  "equipment": "A table or bed, a chair or bed edge to sit on, a tennis ball.",
+  "when_to_use": "Daily (the nerve sliders are daily). Walking and cycling are fine alongside it.",
+  "exercises": [
+    { "key": "tennis-ball-glute", "name": "Tennis-ball glute release", "seconds": 60, "per_side": false, "rest_s": 10,
+      "cues": ["Ball under the sore spot in the glute, against a wall or lying on the floor", "Lean in until it's a 'good hurt' (about 5/10), breathe slowly, let it soften", "Move the ball a few cm at a time; skip any spot that sends tingling down the leg"],
+      "why": "Physio: tennis ball ✓. Eases the spasm before you stretch." },
+    { "key": "glute-stretch-table", "name": "Glute stretch on the table", "seconds": 30, "per_side": true, "rest_s": 10,
+      "cues": ["Stand facing a table, bring one leg up with the knee bent and the shin across the table", "Keep the back straight and lean the chest forward from the hips until you feel a stretch deep in the glute", "Hold still and breathe — no bouncing. Gentle stretch, not pain"],
+      "why": "Physio exercise 1: × 30 s." },
+    { "key": "nerve-slider-seated", "name": "Nerve sliders (sitting on the bed edge)", "reps": 10, "per_side": false, "rest_s": 10,
+      "cues": ["Sit on the edge of the bed, hands behind you or on your thighs, slight slump", "Straighten the knee and pull the toes up while you look UP; bend the knee and point the toes while you look DOWN", "Smooth and easy — a mild pull is fine, never push into tingling or numbness. Do the sore side (both if the physio said so)"],
+      "why": "Physio exercise 2: × 10, daily. Lets the sciatic nerve glide without stretching it." },
+    { "key": "side-bend-left", "name": "Side bending to the left", "reps": 10, "per_side": false, "rest_s": 5,
+      "cues": ["Stand or sit tall, feet hip-width", "Slide the left hand down the side of the leg, bending the trunk to the left; come back up", "Slow, pain-free range"],
+      "why": "Physio exercise 3: side bending to the left × 10." },
+    { "key": "rotation-left", "name": "Rotation to the left", "reps": 10, "per_side": false, "rest_s": 5,
+      "cues": ["Sit tall on a chair (hips stay still) or stand with arms crossed on the chest", "Turn the chest and shoulders to the left as far as is comfortable, then back to centre", "Breathe out as you turn"],
+      "why": "Physio exercise 3: rotation to the left × 10." }
+  ]
+}

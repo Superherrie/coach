@@ -1,0 +1,32 @@
+{
+  "id": "glute-back-extras",
+  "name": "Glute and back extras (check with the physio)",
+  "category": "recovery",
+  "summary": "Optional add-ons for glute spasm and lower-back stiffness, chosen from current guidance (exercise and staying active are the first-line treatment for back pain, sciatica and deep-gluteal pain). Gentle mobility first, then light glute and trunk strength once the spasm settles. Ask the physio before adding these — they come second to her programme.",
+  "duration_min": 15,
+  "equipment": "Mat.",
+  "when_to_use": "Once the physio is happy, on easy days or after a walk or easy ride. Stop anything that brings back sharp pain or sends tingling down the leg.",
+  "exercises": [
+    { "key": "cat-camel", "name": "Cat-camel", "reps": 10, "per_side": false, "rest_s": 10,
+      "cues": ["On hands and knees", "Slowly round the back up, then let it sag gently", "Small, easy range — it's a warm-up for the spine, not a stretch"],
+      "why": "Gentle motion for a stiff lower back." },
+    { "key": "knee-to-chest", "name": "Knee to chest", "seconds": 30, "per_side": true, "rest_s": 10,
+      "cues": ["Lie on your back, both knees bent", "Hug one knee towards the chest, the other foot stays on the floor", "Relax the back and breathe"],
+      "why": "Eases lower-back stiffness." },
+    { "key": "figure-four", "name": "Figure-4 stretch (lying)", "seconds": 30, "per_side": true, "rest_s": 10,
+      "cues": ["Lie on your back, cross one ankle over the other knee", "Pull the bottom thigh gently towards you until you feel it in the glute", "Gentle — if it pinches or tingles, ease off"],
+      "why": "A lying version of the physio's glute stretch, easy to do in bed." },
+    { "key": "glute-bridge", "name": "Glute bridge", "reps": 12, "per_side": false, "rest_s": 30,
+      "cues": ["On your back, knees bent, feet flat", "Squeeze the glutes and lift the hips into a straight line from knees to shoulders, pause 2 s", "Lower slowly; feel it in the glutes, not the lower back"],
+      "why": "Wakes up glutes that are guarding in spasm; low load on the back." },
+    { "key": "clamshell", "name": "Clamshell", "reps": 12, "per_side": true, "rest_s": 20,
+      "cues": ["Lie on your side, knees bent, feet together", "Lift the top knee without rolling the pelvis back", "Slow up, slower down; add a mini band later"],
+      "why": "Glute medius: pelvic control for running and walking." },
+    { "key": "bird-dog", "name": "Bird dog", "reps": 8, "per_side": true, "rest_s": 20,
+      "cues": ["On hands and knees, back flat", "Reach one arm forward and the opposite leg back, hold 5 s", "Keep the hips level — no twisting"],
+      "why": "Trunk control without bending the back; one of the McGill 'big 3' (good reasoning, thin trial evidence)." },
+    { "key": "side-plank-knees", "name": "Side plank on the knees", "seconds": 20, "per_side": true, "rest_s": 20,
+      "cues": ["On your side, propped on the elbow, knees bent", "Lift the hips into a straight line from knees to head", "Breathe; build to 30 s"],
+      "why": "Side-trunk strength that supports the lower back." }
+  ]
+}
