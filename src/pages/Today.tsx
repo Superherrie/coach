@@ -39,7 +39,15 @@ export default function Today() {
       const { data: bl } = await supabase.from('tr_activities').select('id,blocks,extras').in('id', dayIds)
       for (const b of bl ?? []) Object.assign(acts.find(a => a.id === b.id) ?? {}, { blocks: b.blocks, extras: b.extras })
     }
-    return { planned, acts, well, phases, events, pending, run, settings, sets, weekly, reports, scans }
+    // daily routines (e.g. the physio programme): name + whether it was done that day
+    const dIds = (settings.daily_workouts ?? []) as string[]
+    const [dw, dl] = dIds.length ? await Promise.all([
+      supabase.from('tr_workouts').select('id,name,duration_min').in('id', dIds),
+      supabase.from('tr_workout_log').select('workout_id').eq('date', day).in('workout_id', dIds),
+    ]) : [{ data: [] }, { data: [] }]
+    const doneIds = new Set((dl.data ?? []).map(x => (x as { workout_id: string }).workout_id))
+    const daily = ((dw.data ?? []) as { id: string; name: string; duration_min: number | null }[]).map(x => ({ ...x, done: doneIds.has(x.id) }))
+    return { planned, acts, well, phases, events, pending, run, settings, sets, weekly, reports, scans, daily }
   }, [day])
   useSynced(reload)
   // on opening/refreshing Today (and after each sync): pull new Garmin data, then ask for a fresh coach review —
@@ -142,6 +150,20 @@ export default function Today() {
       {(['am', 'pm'] as Slot[]).map(s => { const { p, acts } = bySlot(s); return logOnly && !acts.length ? null : (
         <SessionCard key={s} slot={s} p={p} acts={acts} paces={data.settings.paces as Paces | null} reports={data.reports} onLog={() => setLog({ slot: s, planned: p })} onEdit={() => p && setEdit(p)} onOpenAct={a => setLog({ slot: s, planned: p, act: a })} />
       ) })}
+
+      {data.daily.length > 0 && (
+        <Card title="Every day" sub={data.daily.every(d => d.done) ? 'Done for today ✓' : 'Your daily routine'}>
+          <ul className="divide-y divide-line -my-1">
+            {data.daily.map(d => (
+              <li key={d.id} className="flex items-center gap-3 py-2">
+                <span className={`grid place-items-center w-7 h-7 rounded-full ${d.done ? 'bg-good text-white' : 'bg-surface-2 text-muted'}`}><Icon name="check" size={15} /></span>
+                <span className="flex-1 min-w-0"><span className={`text-sm font-medium ${d.done ? 'text-muted' : ''}`}>{d.name}</span>{d.duration_min ? <span className="block text-xs text-muted">{d.duration_min} min</span> : null}</span>
+                {!d.done && isToday && <Link to={`/workouts/${d.id}`} className="btn btn-ember !py-1.5 text-sm">▶ Start</Link>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <CheckIn day={day} w={w} onSaved={() => void reload()} height={data.settings.height_cm} simple={logOnly}
         last={{ waist: [...data.well].reverse().find(x => x.waist_cm)?.waist_cm ?? null, neck: [...data.well].reverse().find(x => x.neck_cm)?.neck_cm ?? null }} />
