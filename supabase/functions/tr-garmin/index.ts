@@ -76,7 +76,7 @@ async function pushOne(admin: any, uid: string, force: boolean) {
       .eq("user_id", uid).gte("date", today).lte("date", until).order("date");
     if (rowsErr) throw new Error(`reading the plan: ${rowsErr.message}`);
     const paces = s?.paces as { easy?: number[]; marathon?: number; threshold?: number; interval?: number } | null;
-    const paceNote = paces?.easy ? `Athlete paces: easy ${fmtPace(paces.easy[0])}-${fmtPace(paces.easy[1])}/km, marathon ${fmtPace(paces.marathon!)}/km, tempo ${fmtPace(paces.threshold!)}/km, intervals ${fmtPace(paces.interval!)}/km. Comrades goal pace 5:50-6:00/km.` : "No run paces set yet; use heart rate for runs.";
+    const paceNote = paces?.easy ? `Athlete paces: easy ${fmtPace(paces.easy[0])}-${fmtPace(paces.easy[1])}/km, marathon ${fmtPace(paces.marathon!)}/km, tempo ${fmtPace(paces.threshold!)}/km, intervals ${fmtPace(paces.interval!)}/km. Comrades goal pace 6:05-6:15/km (sub-9:30). Easy and return-to-run sessions are HR-only: give the HR cap, never a pace target, unless the session targets set a pace.` : "No run paces set yet; use heart rate for runs.";
 
     const live = (rows ?? []).filter((p) => p.sport !== "rest" && p.status !== "skipped");
     const withHash = await Promise.all(live.map(async (p) => ({ p, hash: await sha(JSON.stringify([p.date, p.slot, p.sport, p.title, p.description, p.duration_min, p.distance_km, p.targets, paceNote])) })));

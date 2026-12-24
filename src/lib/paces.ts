@@ -38,10 +38,10 @@ export function paceFor(p: { title: string; intensity: string | null; sport: str
   if (!x || p.sport !== 'run') return null
   const t = p.title.toLowerCase()
   if (/marathon-pace|marathon pace/.test(t)) return `${fmtPace(x.marathon - 5)}–${fmtPace(x.marathon + 5)}/km`
-  if (/goal-pace|goal pace|comrades/.test(t)) return '5:50–6:00/km (Comrades goal)'
+  if (/goal-pace|goal pace|comrades/.test(t)) return '6:05–6:15/km (Comrades goal)'
   if (/tempo|threshold/.test(t)) return `${fmtPace(x.threshold)}/km tempo`
   if (/interval|vo2/.test(t)) return `${fmtPace(x.interval)}/km reps`
   if (/hill|downhill|strides|time trial/.test(t)) return null                    // effort-based
-  if (p.intensity === 'easy' || p.intensity === 'recovery' || /easy|long/.test(t)) return `${fmtPace(x.easy[0])}–${fmtPace(x.easy[1])}/km`
+  if (p.intensity === 'easy' || p.intensity === 'recovery' || /easy|long|run\/walk/.test(t)) return null   // easy runs go by the HR cap chip, not a pace
   return null
 }
