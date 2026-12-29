@@ -52,7 +52,7 @@ const EVENTS = [
   { date: '2027-04-24', name: 'Loskop, Middelburg to Loskop Dam', kind: 'race', distance_km: 50, purpose: 'Comrades rehearsal at Comrades effort — and the backup qualifier', target: 'Comrades effort 6:00–6:10/km (≈ 5:00–5:10), finish strong; full race-day fuel', on_track: 'Under 5:10, strong last 10 km', borderline: 'Faded in the last 10 km', rethink: 'Struggled, or slower than 5:30', entry_status: 'Open — OnReg/PeakTiming, R540 (half deposit OK, balance by 9 Mar); 3,500 cap; date still provisional' },
   { date: '2027-04-26', name: 'Choose the Comrades pace chart', kind: 'checkpoint', purpose: 'Sub-9:30 (default) or sub-9, from the February time trial and Loskop', on_track: 'Strong Loskop at 6:00/km and TT ≤ 46 min → consider sub-9', borderline: 'Loskop solid → sub-9:30', rethink: 'Loskop a struggle → sub-10 chart' },
   { date: '2027-05-15', name: 'Body-weight checkpoint', kind: 'checkpoint', purpose: 'Mid-May weight', on_track: '≤ 91 kg', borderline: '91–93 kg', rethink: '> 93 kg' },
-  { date: '2027-06-13', name: 'Comrades Down Run (centenary)', kind: 'race', distance_km: 91, purpose: 'Goal race', target: 'Sub-9:30 (≈ 6:16/km); sub-9 only if the 26 Apr check says so', entry_status: 'Entered' },
+  { date: '2027-06-13', name: 'Comrades Down Run (centenary)', kind: 'race', distance_km: 91, purpose: 'Goal race', target: 'Sub-9:30 (≈ 6:16/km); sub-9 only if the 26 Apr check says so', entry_status: 'Entered, paid in full. Qualifier must be on the entry profile by 3 May 2027, 16:30' },
 ];
 const RACE_WEEKS = ['2027-03-29', '2027-04-24', '2027-06-13'];   // no leg gym in the race week
 const RECOVERY_WEEKS = ['2027-04-26', '2027-05-10'];          // Monday dates
