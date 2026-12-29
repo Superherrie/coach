@@ -5,8 +5,8 @@
 //   - Rehab and bike base to 3 Jan: rides hold fitness, run/walk return from Thu 24 Dec (only if the rehab allows),
 //     the physio programme daily (Today → Every day), no heavy legs until the physio clears it.
 //   - Long-run ladder restarts at 8 km (2 Jan) and climbs ~2 km a week; heavy legs back from February.
-//   - The Jan/Feb/Mar races go: qualifier = Lesedi Easter Marathon (Mon 5 Apr, date TBC) run controlled under 5 h;
-//     backup = Loskop 50 km (24 Apr); Comrades qualifying closes 3 May 2027.
+//   - The Jan/Feb/Mar races go: qualifier = Lesedi Easter Marathon (Easter Monday 29 Mar; moved from 5 Apr on 29 Dec) run controlled under 5 h;
+//     backup = Loskop 50 km (24 Apr, limit 6:09:59); Comrades qualifying closes 3 May 2027. No Wally Hayward: too close to Loskop.
 //   - Goal sub-9:30; sub-9 only if Loskop at Comrades effort and the February time trial say so (decided 26 Apr).
 //   node scripts/seed-plan.mjs                      → dry run: prints a week-by-week summary
 //   node scripts/seed-plan.mjs --apply              → replaces the phases, the future events and every SEED session from tomorrow on
@@ -40,32 +40,31 @@ const PHASES = [
   { name: 'Rehab and bike base', start_date: '2026-12-18', end_date: '2027-01-03', focus: 'Glute/back rehab; hold fitness on the bike; run/walk return from 24 Dec', run_km_from: 0, run_km_to: 19, long_run_from: 5, long_run_to: 8, leg_sessions: '0 (rehab work only)', key_sessions: 'Physio programme daily; endurance rides 2 h on Sundays, tempo ride Wednesdays; first run/walk Thu 24 Dec only if the rehab allows', strength_emphasis: 'No heavy legs until the physio clears it; glute/back extras once she is happy' },
   { name: 'Run rebuild', start_date: '2027-01-04', end_date: '2027-02-21', focus: 'Run frequency and the long-run ladder back; bike keeps the engine', run_km_from: 25, run_km_to: 50, long_run_from: 10, long_run_to: 23, leg_sessions: '2 (back-safe in January)', key_sessions: 'Long runs 10 → 23 km (~2 km a week); strides then hills; tempo from February; 10 km time trial Wed 10 Feb; tempo ride Wednesdays', strength_emphasis: 'January back-safe (leg press, light hinge); heavy from February' },
   { name: 'Cancún', start_date: '2027-02-22', end_date: '2027-02-28', focus: 'Recovery', run_km_from: 30, run_km_to: 34, long_run_from: null, long_run_to: null, leg_sessions: '0', key_sessions: 'Easy running only', strength_emphasis: 'Bodyweight only' },
-  { name: 'Strength-endurance', start_date: '2027-03-01', end_date: '2027-04-11', focus: 'Volume, downhill, the qualifier', run_km_from: 48, run_km_to: 66, long_run_from: 24, long_run_to: 42, leg_sessions: '1 heavy + 1 light', key_sessions: 'Long runs 24 → 33 km; downhill repeats 9 and 23 Mar; marathon-pace runs; Lesedi Easter Marathon Mon 5 Apr = Comrades qualifier, controlled under 5 h', strength_emphasis: 'One heavy session with slow eccentrics + one short plyometric and calf/tibialis session' },
-  { name: 'Ultra-specific', start_date: '2027-04-12', end_date: '2027-05-16', focus: 'Comrades-specific', run_km_from: 55, run_km_to: 85, long_run_from: 28, long_run_to: 50, leg_sessions: '1', key_sessions: 'Loskop 50 km at Comrades effort (24 Apr, also the backup qualifier); choose the pace chart 26 Apr; last long run 40 km Sat 8 May on a downhill route', strength_emphasis: 'One heavy session a week, 2–3 × 3–5; none in race weeks' },
+  { name: 'Strength-endurance', start_date: '2027-03-01', end_date: '2027-04-11', focus: 'Volume, downhill, the qualifier', run_km_from: 48, run_km_to: 62, long_run_from: 24, long_run_to: 42, leg_sessions: '1 heavy + 1 light', key_sessions: 'Long runs 24 → 30 km; downhill repeats 9 Mar; marathon-pace runs; easy week from 22 Mar; Lesedi Easter Marathon Mon 29 Mar = Comrades qualifier, controlled under 5 h; then a recovery week', strength_emphasis: 'One heavy session with slow eccentrics + one short plyometric and calf/tibialis session' },
+  { name: 'Ultra-specific', start_date: '2027-04-12', end_date: '2027-05-16', focus: 'Comrades-specific', run_km_from: 55, run_km_to: 85, long_run_from: 28, long_run_to: 50, leg_sessions: '1', key_sessions: 'Downhill repeats 13 Apr; Loskop 50 km at Comrades effort (24 Apr, also the backup qualifier); choose the pace chart 26 Apr; last long run 40 km Sat 8 May on a downhill route', strength_emphasis: 'One heavy session a week, 2–3 × 3–5; none in race weeks' },
   { name: 'Taper', start_date: '2027-05-17', end_date: '2027-06-13', focus: 'Freshness', run_km_from: 60, run_km_to: 45, long_run_from: 22, long_run_to: 14, leg_sessions: '1 light, last Thu 3 Jun', key_sessions: 'Goal-pace work each week; 5–10 min controlled descents in one easy run a week; travel Fri 11 Jun', strength_emphasis: 'Light; last session Thu 3 Jun' },
 ];
 const EVENTS = [
   { date: '2026-11-22', name: '947 Ride Joburg', kind: 'race', distance_km: 97, purpose: 'Cycling goal race', target: '2:55 (PB 3:04:57)', entry_status: 'Entered, Batch B' },
   { date: '2027-02-10', name: '10 km time trial', kind: 'test', distance_km: 10, purpose: 'Sets training paces after the rebuild', target: 'Even effort, solo, flat', on_track: '≤ 47 min', borderline: '47–50 min', rethink: '> 50 min' },
   { date: '2027-02-22', name: 'Cancún', kind: 'travel', purpose: 'Recovery week (22–28 Feb)', target: 'Easy running only' },
-  { date: '2027-04-05', name: 'Lesedi Easter Marathon, Heidelberg', kind: 'race', distance_km: 42.2, purpose: 'Comrades qualifier (must be under 5 h, by 3 May) — not a race', target: '4:15–4:30, controlled, walk 1 min every 5 km', on_track: 'Under 4:40 and legs fine next day', borderline: '4:40–5:00', rethink: 'Over 5:00 → Loskop becomes the qualifier', entry_status: 'Date TBC — confirm the race and that it is a Comrades qualifier before entering' },
+  { date: '2027-03-29', name: 'Lesedi Easter Marathon, Heidelberg', kind: 'race', distance_km: 42.2, purpose: 'Comrades qualifier (must be under 5 h, by 3 May) — not a race', target: '4:15–4:30, controlled, walk 1 min every 5 km', on_track: 'Under 4:40 and legs fine next day', borderline: '4:40–5:00', rethink: 'Over 5:00 → Loskop becomes the qualifier', entry_status: 'Entry not confirmed. Heidelberg Aerodrome, 06:00, R350, entries on OnReg; listed as a Comrades qualifier (runningcalendar.co.za, date confirmed by the organiser)' },
   { date: '2027-04-24', name: 'Loskop, Middelburg to Loskop Dam', kind: 'race', distance_km: 50, purpose: 'Comrades rehearsal at Comrades effort — and the backup qualifier', target: 'Comrades effort 6:00–6:10/km (≈ 5:00–5:10), finish strong; full race-day fuel', on_track: 'Under 5:10, strong last 10 km', borderline: 'Faded in the last 10 km', rethink: 'Struggled, or slower than 5:30', entry_status: 'Open — OnReg/PeakTiming, R540 (half deposit OK, balance by 9 Mar); 3,500 cap; date still provisional' },
   { date: '2027-04-26', name: 'Choose the Comrades pace chart', kind: 'checkpoint', purpose: 'Sub-9:30 (default) or sub-9, from the February time trial and Loskop', on_track: 'Strong Loskop at 6:00/km and TT ≤ 46 min → consider sub-9', borderline: 'Loskop solid → sub-9:30', rethink: 'Loskop a struggle → sub-10 chart' },
-  { date: '2027-05-01', name: 'Backup qualifier: Wally Hayward Marathon (TBC)', kind: 'checkpoint', purpose: 'Only if neither Lesedi nor Loskop gave a qualifying time — Comrades qualifying closes 3 May', target: 'Under 5 h' },
   { date: '2027-05-15', name: 'Body-weight checkpoint', kind: 'checkpoint', purpose: 'Mid-May weight', on_track: '≤ 91 kg', borderline: '91–93 kg', rethink: '> 93 kg' },
   { date: '2027-06-13', name: 'Comrades Down Run (centenary)', kind: 'race', distance_km: 91, purpose: 'Goal race', target: 'Sub-9:30 (≈ 6:16/km); sub-9 only if the 26 Apr check says so', entry_status: 'Entered' },
 ];
-const RACE_WEEKS = ['2027-04-05', '2027-04-24', '2027-06-13'];   // no leg gym in the race week
-const RECOVERY_WEEKS = ['2027-03-29', '2027-04-26', '2027-05-10'];          // Monday dates
+const RACE_WEEKS = ['2027-03-29', '2027-04-24', '2027-06-13'];   // no leg gym in the race week
+const RECOVERY_WEEKS = ['2027-04-26', '2027-05-10'];          // Monday dates
 // [run km ceiling, long run km] per week. Race weeks: km besides the race, long 0.
 const WEEK = {
   '2027-01-04': [25, 10], '2027-01-11': [30, 12], '2027-01-18': [34, 14], '2027-01-25': [38, 16],
   '2027-02-01': [42, 18], '2027-02-08': [46, 20], '2027-02-15': [50, 23],
-  '2027-03-01': [48, 24], '2027-03-08': [56, 27], '2027-03-15': [62, 30], '2027-03-22': [66, 33], '2027-03-29': [40, 10],
-  '2027-04-05': [20, 0], '2027-04-12': [62, 28], '2027-04-19': [28, 0], '2027-04-26': [55, 20],
+  '2027-03-01': [48, 24], '2027-03-08': [56, 27], '2027-03-15': [62, 30], '2027-03-22': [34, 0], '2027-03-29': [20, 0],
+  '2027-04-05': [52, 24], '2027-04-12': [62, 28], '2027-04-19': [28, 0], '2027-04-26': [55, 20],
   '2027-05-03': [85, 40], '2027-05-10': [65, 25], '2027-05-17': [60, 22], '2027-05-24': [52, 18], '2027-05-31': [45, 14],
 };
-const DOWNHILL_REPS = ['2027-03-08', '2027-03-22'];               // weeks with Tuesday downhill repeats; Lesedi, Loskop and 8 May are the later damaging sessions
+const DOWNHILL_REPS = ['2027-03-08', '2027-04-12'];               // weeks with Tuesday downhill repeats; Lesedi, Loskop and 8 May are the later damaging sessions
 const DOWNHILL_LONG = { '2027-05-08': 'last' };                  // long runs that are the week's damaging session
 const BACK_TO_BACK = {};
 const CONTROLLED_DESCENTS = ['2027-05-10', '2027-05-17', '2027-05-24', '2027-05-31'];   // 5–10 min inside the Wednesday easy run
@@ -177,6 +176,13 @@ for (let wk = '2027-01-04'; wk <= '2027-06-07'; wk = add(wk, 7)) {
     continue;
   }
 
+  if (RACE_WEEKS.includes(add(wk, 7))) {                  // the race is next Monday: an easy week, no legs, no long run
+    const PRE = [[REST(), upper()], [easyRun(8, ' Include 4 × 1 min at 6:00–6:20/km, just to stay sharp.'), REST()], [easyRun(6), REST()], [easyRun(8), REST()], [REST(), REST()],
+      [easyRun(8, ' In place of the long run: the marathon is on Monday.'), REST()], [easyRun(4, ' Shake-out with 3 strides. Kit laid out, normal carbs through the day.'), REST()]];
+    days.forEach((d, i) => { if (d >= FROM) { put(d, 'am', PRE[i][0]); put(d, 'pm', PRE[i][1]); } });
+    continue;
+  }
+
   // weekly structure: Mon rest+upper · Tue quality (+legs) · Wed easy (+tempo ride Jan–Feb) · Thu quality/easy (+legs) · Fri easy run or ride · Sat long · Sun easy run or endurance ride
   long = r1(long);
   const rest = Math.max(0, km - long - b2b);
@@ -187,7 +193,7 @@ for (let wk = '2027-01-04'; wk <= '2027-06-07'; wk = add(wk, 7)) {
   if (early) { qTue = wk < '2027-01-18' ? 'strides' : 'hills'; qThu = wk < '2027-02-01' ? 'strides' : 'tempo'; }
   else if (name === 'Taper') { qTue = 'goal'; qThu = 'goal'; }
   else if (recovery) { qTue = 'strides'; qThu = null; }
-  else { qTue = dReps ? 'downhill' : 'mp'; qThu = dReps && long < 40 ? 'mp' : null; }
+  else { qTue = dReps ? 'downhill' : wk === '2027-04-05' ? 'strides' : 'mp'; qThu = dReps && long < 40 ? 'mp' : null; }
   // leg gym: January back-safe ×2; February heavy ×2; March one heavy + one light; from April one heavy; none in race weeks or near a damaging session
   const legsTue = raceIn || dReps || (recovery && !early) ? null
     : name === 'Taper' ? (wk < '2027-05-31' ? legs(name, 'A', true) : null) : legs(name, 'A', false, backSafe);
