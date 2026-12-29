@@ -42,7 +42,7 @@ const PHASES = [
   { name: 'Cancún', start_date: '2027-02-22', end_date: '2027-02-28', focus: 'Recovery', run_km_from: 30, run_km_to: 34, long_run_from: null, long_run_to: null, leg_sessions: '0', key_sessions: 'Easy running only', strength_emphasis: 'Bodyweight only' },
   { name: 'Strength-endurance', start_date: '2027-03-01', end_date: '2027-04-11', focus: 'Volume, downhill, the qualifier', run_km_from: 48, run_km_to: 62, long_run_from: 24, long_run_to: 42, leg_sessions: '1 heavy + 1 light', key_sessions: 'Long runs 24 → 30 km; downhill repeats 9 Mar; marathon-pace runs; easy week from 22 Mar; Lesedi Easter Marathon Mon 29 Mar = Comrades qualifier, controlled under 5 h; then a recovery week', strength_emphasis: 'One heavy session with slow eccentrics + one short plyometric and calf/tibialis session' },
   { name: 'Ultra-specific', start_date: '2027-04-12', end_date: '2027-05-16', focus: 'Comrades-specific', run_km_from: 55, run_km_to: 85, long_run_from: 28, long_run_to: 50, leg_sessions: '1', key_sessions: 'Downhill repeats 13 Apr; Loskop 50 km at Comrades effort (24 Apr, also the backup qualifier); choose the pace chart 26 Apr; last long run 40 km Sat 8 May on a downhill route', strength_emphasis: 'One heavy session a week, 2–3 × 3–5; none in race weeks' },
-  { name: 'Taper', start_date: '2027-05-17', end_date: '2027-06-13', focus: 'Freshness', run_km_from: 60, run_km_to: 45, long_run_from: 22, long_run_to: 14, leg_sessions: '1 light, last Thu 3 Jun', key_sessions: 'Goal-pace work each week; 5–10 min controlled descents in one easy run a week; travel Fri 11 Jun', strength_emphasis: 'Light; last session Thu 3 Jun' },
+  { name: 'Taper', start_date: '2027-05-17', end_date: '2027-06-13', focus: 'Freshness', run_km_from: 60, run_km_to: 45, long_run_from: 22, long_run_to: 14, leg_sessions: '1 light, last Thu 3 Jun', key_sessions: 'Goal-pace work each week; 5–10 min controlled descents in one easy run a week; travel Thu 10 Jun', strength_emphasis: 'Light; last session Thu 3 Jun' },
 ];
 const EVENTS = [
   { date: '2026-11-22', name: '947 Ride Joburg', kind: 'race', distance_km: 97, purpose: 'Cycling goal race', target: '2:55 (PB 3:04:57)', entry_status: 'Entered, Batch B' },
@@ -169,8 +169,8 @@ for (let wk = '2027-01-04'; wk <= '2027-06-07'; wk = add(wk, 7)) {
     continue;
   }
   if (name === 'Taper' && wk === '2027-06-07') {           // race week
-    const RW = [[REST(), upper()], [easyRun(8, ' Include 4 × 1 min at goal pace.'), REST()], [easyRun(6), REST()], [easyRun(5, ' 3 × 2 min at goal pace.'), REST()],
-      [S('rest', 'Travel to Pietermaritzburg', 'Fly Lanseria → King Shaka. Walk, normal meals (nothing new), sleep.', 0, 'rest'), REST()], [easyRun(3, ' 15 min shake-out. Number pickup. Kit laid out.'), REST()],
+    const RW = [[REST(), upper()], [easyRun(8, ' Include 4 × 1 min at goal pace.'), REST()], [easyRun(6), REST()], [S('rest', 'Travel to Durban', 'Fly Lanseria → King Shaka. Walk, normal meals (nothing new), sleep.', 0, 'rest'), REST()],
+      [easyRun(5, ' 3 × 2 min at goal pace.'), REST()], [easyRun(3, ' 15 min shake-out. Number pickup. Kit laid out.'), REST()],
       [raceDay('Comrades Down Run', 91, 'Run the chart chosen on 26 Apr (sub-9:30 ≈ 6:16/km average). Cap the first 30 km by HR and feel, not pace; no more than 3–4 min ahead of the chart at Drummond; walk the steep early climbs. 70–80 g carbs per hour from the start, drink to thirst'), REST()]];
     days.forEach((d, i) => { put(d, 'am', RW[i][0]); put(d, 'pm', RW[i][1]); });
     continue;
